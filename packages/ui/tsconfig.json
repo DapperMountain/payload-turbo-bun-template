@@ -1,13 +1,22 @@
 {
   "$schema": "https://json.schemastore.org/tsconfig",
-  "display": "Design System",
-  "extends": "../typescript-config/react",
+  "display": "UI",
+  "extends": "@dappermountain/typescript-config/react",
   "compilerOptions": {
     "rootDir": ".",
     "outDir": "dist",
     "module": "ESNext",
-    "moduleResolution": "bundler"
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "noEmit": true,
+    /**
+     * Consumers import this package's source through its `exports` map, so a `.d.ts` has
+     * no consumer and emitting one only costs build time. With `declaration: true`,
+     * Tamagui `styled()` exports fail under TypeScript 6 (non-portable inferred types).
+     */
+    "declaration": false,
+    "declarationMap": false
   },
   "include": ["**/*.ts", "**/*.tsx"],
-  "exclude": ["node_modules", "dist"]
+  "exclude": ["node_modules", "dist", "**/*.spec.ts"]
 }

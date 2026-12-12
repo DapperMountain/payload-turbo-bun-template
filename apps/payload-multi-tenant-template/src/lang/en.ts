@@ -19,15 +19,15 @@ export default {
       welcome: 'Welcome',
       welcomeBack: 'Welcome back',
       signedInPrefix: 'Signed in as ',
-      signedOutBlurb: 'Your new Payload + Tailwind stack is ready.',
+      signedOutBlurb: 'Your new Payload + Tamagui stack is ready.',
       openAdmin: 'Open admin',
       documentation: 'Documentation',
       chooseLanguage: 'Choose language',
-      tagline: 'Built with Payload CMS, Tailwind, and shadcn/ui',
+      tagline: 'Built with Payload CMS, Tamagui, and Bun',
     },
     meta: {
       title: 'Payload Multi-Tenant Template',
-      description: 'Payload CMS multi-tenant template with Tailwind and shadcn/ui',
+      description: 'Payload CMS multi-tenant template with Tamagui and Bun',
     },
   },
 } as const

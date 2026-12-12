@@ -38,15 +38,13 @@ export async function seedUsers(payload: Payload): Promise<void> {
 
   for (const seedUser of users) {
     try {
-      const exists = (
-        await payload.find({
-          collection: 'users',
-          pagination: false,
-          where: { email: { equals: seedUser.email } },
-          locale: 'all',
-          overrideAccess: true,
-        })
-      )?.totalDocs
+      const exists = await payload.findOne({
+        collection: 'users',
+        depth: 0,
+        where: { email: { equals: seedUser.email } },
+        locale: 'all',
+        overrideAccess: true,
+      })
 
       if (exists) {
         payload.logger.warn(`🚨 [Users] User with email "${seedUser.email}" already exists, skipping.`)

@@ -1,12 +1,11 @@
 # Payload multi-tenant template (app)
 
-**Payload CMS 3** application (hosted on **Next.js** via **`@payloadcms/next`**): admin and REST/GraphQL APIs, optional **MCP** for AI clients ([`docs/MCP.md`](docs/MCP.md)), optional **Tailwind/shadcn** frontend (`src/app/(frontend)`), **multi-tenant** plugin, **Lexical** rich text, **SEO** plugin, **Zod**-validated config, and **Drizzle**/Postgres via Payload’s adapter.
+**Payload CMS 4** (beta) application (hosted on **Next.js** via **`@payloadcms/next`**): admin and REST/GraphQL APIs, optional **MCP** for AI clients ([`docs/MCP.md`](docs/MCP.md)), optional **Tamagui** frontend (`src/app/(frontend)`), **multi-tenant** plugin, **Lexical** rich text, **Zod**-validated config, and **Drizzle**/Postgres via Payload’s adapter.
 
 This package is **`@dappermountain/payload-multi-tenant-template`** inside the monorepo.
 
-- **Shared UI:** workspace package **`@dappermountain/ui`** (`packages/ui`)
-- **Payload stack:** declared in this app’s `package.json` (`payload`, `@payloadcms/*`)
-- **Next / React:** hoisted from the **root** workspace for **`@payloadcms/next`** (install from repo root with `bun install`)
+- **Shared UI:** workspace package **`@dappermountain/ui`** (`packages/ui`) — Tamagui 2.x
+- **Payload / Next / React:** declared in this app’s `package.json` (install from repo root with `bun install`)
 
 Monorepo overview, Docker, and Turborepo build flow: **[`../../README.md`](../../README.md)**.
 
@@ -125,7 +124,7 @@ Environment variables are validated at startup via Zod. See **[`config/README.md
 
 ## MCP (AI clients)
 
-When **`MCP_ENABLED=true`** (default), Payload exposes **`/api/mcp`** and an **MCP → API Keys** admin collection. Create a key, connect Cursor or other MCP clients, and scope capabilities per key. Access follows the linked Payload user (including multi-tenant rules).
+When **`MCP_ENABLED=true`** (default), Payload exposes **`/api/mcp`**. Authenticate with built-in OAuth, a **users** API key (`Authorization: users API-Key …`), or a users JWT. Access follows that Payload user (including multi-tenant rules). There is no MCP → API Keys collection in Payload 4.
 
 See **[`docs/MCP.md`](docs/MCP.md)** for client examples, security notes, and migrations.
 
@@ -136,7 +135,7 @@ See **[`docs/MCP.md`](docs/MCP.md)** for client examples, security notes, and mi
 ```text
 src/
   app/
-    (frontend)/          # Public Tailwind/shadcn shell + pages
+    (frontend)/          # Public Tamagui shell + pages
     (payload)/           # Payload admin + API routes
   collections/           # Payload collections (folder per collection)
   access/                # Authorization maps and helpers
@@ -182,12 +181,12 @@ Adjust `CMD` / orchestration for your host (Kubernetes, Fly, etc.).
 ## Features (summary)
 
 - **Bun** for install and scripts  
-- **Payload 3** + **Postgres** (Drizzle adapter)  
+- **Payload 4** (beta) + **Postgres** (Drizzle adapter)  
 - **Multi-tenant** plugin  
 - **MCP** plugin (`@payloadcms/plugin-mcp`) — optional via `MCP_ENABLED`  
 - **Lexical** rich text, **SEO** plugin  
 - **Zod**-validated centralized config  
-- **Tailwind/shadcn** frontend via **`@dappermountain/ui`**  
+- **Tamagui** frontend via **`@dappermountain/ui`**  
 - **React Compiler** enabled in `next.config.ts` (Payload + frontend)  
 
 ---

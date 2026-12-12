@@ -4,6 +4,7 @@ import { TranslationProvider } from '@payloadcms/ui'
 import type { I18nClient, I18nOptions } from '@payloadcms/translations'
 import type { LanguageOptions } from 'payload'
 import type { ReactNode } from 'react'
+import { YStack } from 'tamagui'
 
 import { LanguageSwitcher } from './language-switcher'
 
@@ -35,17 +36,19 @@ export function FrontendProviders(props: FrontendProvidersProps) {
       fallbackLang={fallbackLang}
       language={language}
       languageOptions={languageOptions}
-      switchLanguageServerAction={switchLanguageServerAction}
+      onLanguageChange={async (lang) => {
+        await switchLanguageServerAction(lang)
+      }}
       translations={translations}
     >
-      <div className="relative flex min-h-screen w-full flex-col">
+      <YStack flex={1} minHeight="100%" position="relative" width="100%">
         <LanguageSwitcher
           language={language}
           languageOptions={languageOptions}
           switchLanguage={switchLanguageServerAction}
         />
         {children}
-      </div>
+      </YStack>
     </TranslationProvider>
   )
 }

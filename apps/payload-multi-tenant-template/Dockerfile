@@ -43,6 +43,11 @@ FROM base AS builder
 ARG PROJECT_PATH
 ARG PROJECT
 
+# `next build` / `payload build` import route modules that validate @config.
+# Runtime-only secrets are substituted with build-phase placeholders; this URL is not.
+ARG NEXT_PUBLIC_SERVER_URL
+ENV NEXT_PUBLIC_SERVER_URL=${NEXT_PUBLIC_SERVER_URL}
+
 COPY --from=deps /app .
 
 # Build the project and its dependencies in the pruned workspace
@@ -56,7 +61,8 @@ ARG PROJECT_PATH
 # Copy the built project and its static assets to the release image
 COPY --from=builder /app/${PROJECT_PATH}/.next/standalone ./
 COPY --from=builder /app/${PROJECT_PATH}/.next/static ./${PROJECT_PATH}/.next/static
-# COPY --from=builder /app/${PROJECT_PATH}/public ./${PROJECT_PATH}/public
+# Requires public/ to exist in the build context; public/.gitkeep keeps it tracked.
+COPY --from=builder /app/${PROJECT_PATH}/public ./${PROJECT_PATH}/public
 
 EXPOSE 3000
 

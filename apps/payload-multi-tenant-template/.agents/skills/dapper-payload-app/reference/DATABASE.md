@@ -23,7 +23,11 @@ Migration files live in `src/database/migrations/` (`.ts` + companion `.json` fr
 
 ## Seeding
 
-Entry: `src/database/seed/index.ts`, invoked from `onInit` in `config/payload.ts`.
+Entry: `src/database/seed/index.ts`, invoked from `hooks.afterInit` in `config/payload.ts`.
+
+### Payload 4 auth cutover
+
+Payload 4 bumps JWT `authVersion`. Existing Payload 3 cookies/tokens are invalid after upgrade — users must sign in again. Prefer a fresh local DB (or wipe + re-migrate) when moving from Payload 3 so leftover MCP API Keys tables from 3.x do not linger.
 
 ### Enable / disable
 

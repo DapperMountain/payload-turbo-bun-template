@@ -19,11 +19,8 @@ const Users: CollectionConfig = {
    * Relationship pickers only `select` the `useAsTitle` field (`fullName`). That virtual field is
    * not in the DB — merge these so `afterRead` can compute `fullName` for admin labels.
    */
-  forceSelect: {
-    firstName: true,
-    lastName: true,
-    email: true,
-  },
+  select: ({ select }) =>
+    select ? { ...select, firstName: true, lastName: true, email: true } : undefined,
   admin: {
     useAsTitle: 'fullName',
     listSearchableFields: ['firstName', 'lastName', 'email'],
@@ -32,7 +29,7 @@ const Users: CollectionConfig = {
     { name: 'firstName', type: 'text', required: true, label: 'First name' },
     { name: 'lastName', type: 'text', required: true, label: 'Last name' },
     {
-      /** Virtual title — not stored in DB. `afterRead` uses `siblingData` (requires `forceSelect`). */
+      /** Virtual title (computed). `afterRead` uses `siblingData` (requires `select` merge). */
       name: 'fullName',
       type: 'text',
       virtual: true,

@@ -4,16 +4,26 @@ services:
     build:
       context: .
       dockerfile: apps/payload-multi-tenant-template/Dockerfile
+      # Dev only needs the Bun runtime: `.:/app` masks the image filesystem and the
+      # command reinstalls and runs Turbopack via Turbo (`dev` → `^build`), so a production
+      # `next build` here would be discarded. Production images build the default (release) stage.
+      target: base
       args:
         PROJECT: "@dappermountain/payload-multi-tenant-template"
         PROJECT_PATH: "apps/payload-multi-tenant-template"
         # Derived from root `.tool-versions` via `scripts/common.sh` / env (`BUN_VERSION`).
         BUN_VERSION: ${BUN_VERSION:?Set BUN_VERSION from .tool-versions (e.g. source scripts/common.sh)}
-        # Raise (e.g. 4096) if `bun install` OOMs; use 0 if your builder forbids swap
-        BUILD_SWAP_MB: 2048
-    # Install from monorepo root (workspace), then run Next in the app package.
-    # A named volume for `.next` avoids bind-mounting a host (e.g. macOS) Turbopack cache into Linux — that mismatch causes ENOENT for `.next/dev/.../build-manifest.json`.
-    command: sh -c 'cd /app && bun install && cd apps/payload-multi-tenant-template && exec bun dev'
+    # Install from monorepo root (workspace), then `turbo run dev` so workspace packages that
+    # ship `dist/` build before Next. A named volume for `.next` avoids bind-mounting a host
+    # (e.g. macOS) Turbopack cache into Linux — that mismatch causes ENOENT for
+    # `.next/dev/.../build-manifest.json`. A named volume for `node_modules` keeps Bun's Linux
+    # install off the macOS bind mount (bind-mounted installs hit EBADF / incomplete trees under
+    # Docker Desktop). Turbopack hashed externals land in `.next/dev/node_modules`.
+    # The app `dev` script sets NODE_PATH there (Bun cannot resolve `pg-<hash>` without it);
+    # mkdir ensures the directory exists before the first compile. A 500 / stale cache is
+    # recovered by `scripts/up.sh` (restart, then wipe `app_cache` if needed). Manual:
+    # `scripts/reset-app-cache.sh`. Do not switch this command to webpack.
+    command: sh -c 'cd /app && bun install && mkdir -p apps/payload-multi-tenant-template/.next/dev/node_modules && exec bunx turbo run dev --filter=@dappermountain/payload-multi-tenant-template --ui=stream'
     env_file:
       - apps/payload-multi-tenant-template/.env
     environment:
@@ -25,14 +35,16 @@ services:
     volumes:
       - .:/app
       - app_cache:/app/apps/payload-multi-tenant-template/.next
+      - app_node_modules:/app/node_modules
     depends_on:
-      - db
+      db:
+        condition: service_healthy
 
   db:
     restart: unless-stopped
     image: docker.io/timescale/timescaledb:latest-pg17
     healthcheck:
-      test: ["CMD-SHELL", "g_isready -U ${DATABASE_USER:-payload} -d ${DATABASE_NAME:-payload}"]
+      test: ["CMD-SHELL", "pg_isready -U ${DATABASE_USER:-payload} -d ${DATABASE_NAME:-payload}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -49,7 +61,7 @@ services:
     restart: unless-stopped
     image: docker.io/timescale/timescaledb:latest-pg17
     healthcheck:
-      test: ["CMD-SHELL", "g_isready -U ${DATABASE_USER:-payload} -d ${DATABASE_NAME:-payload}"]
+      test: ["CMD-SHELL", "pg_isready -U ${DATABASE_USER:-payload} -d ${DATABASE_NAME:-payload}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -64,4 +76,5 @@ services:
 volumes:
   data:
   app_cache:
+  app_node_modules:
   data_test:

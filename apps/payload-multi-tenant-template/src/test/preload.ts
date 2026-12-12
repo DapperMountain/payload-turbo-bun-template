@@ -2,17 +2,10 @@ import { prepareEnvForConfig } from '../../config/app/helpers/prepare-env'
 
 prepareEnvForConfig()
 
-/** Unit-only runs skip Payload so access/config specs stay fast and DB-free. */
-function isUnitTestRun() {
-  const args = process.argv.join(' ')
-  const unitPaths = ['src/access', 'config/app']
-  const integrationPaths = ['src/collections', '.integration.']
-  return (
-    unitPaths.some((p) => args.includes(p)) &&
-    !integrationPaths.some((p) => args.includes(p))
-  )
-}
-
-if (!isUnitTestRun()) {
+/**
+ * `PAYLOAD_TEST_MODE=unit` skips Payload boot for suites that only exercise pure functions.
+ * Prefer an explicit env flag over path heuristics so mixed argv never silently skips boot.
+ */
+if (process.env.PAYLOAD_TEST_MODE !== 'unit') {
   await import('./config')
 }

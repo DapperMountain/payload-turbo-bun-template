@@ -60,6 +60,6 @@ globs:
 
 ## Version Control
 
-- Use Devmoji + Conventional Commits — see `commits.mdc` and `docs/COMMITS.md`
+- Use Devmoji + Conventional Commits — see `commits.mdc` (and consumer `docs/COMMITS.md` when present)
 - Make small, focused commits
 - Use meaningful branch names

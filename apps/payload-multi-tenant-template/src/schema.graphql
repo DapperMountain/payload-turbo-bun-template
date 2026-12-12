@@ -11,6 +11,8 @@ type Query {
   Tenants(draft: Boolean, where: Tenant_where, fallbackLocale: FallbackLocaleInputType, locale: LocaleInputType, limit: Int, page: Int, pagination: Boolean, select: Boolean, sort: String, trash: Boolean): Tenants
   countTenants(draft: Boolean, trash: Boolean, where: Tenant_where, locale: LocaleInputType): countTenants
   docAccessTenant(id: String!): tenantsDocAccess
+  versionTenant(id: String, fallbackLocale: FallbackLocaleInputType, locale: LocaleInputType, trash: Boolean): TenantVersion
+  versionsTenants(where: versionsTenant_where, fallbackLocale: FallbackLocaleInputType, locale: LocaleInputType, limit: Int, page: Int, pagination: Boolean, select: Boolean, sort: String, trash: Boolean): versionsTenants
   PayloadKv(id: String!, draft: Boolean, fallbackLocale: FallbackLocaleInputType, locale: LocaleInputType, select: Boolean, trash: Boolean): PayloadKv
   PayloadKvs(draft: Boolean, where: PayloadKv_where, fallbackLocale: FallbackLocaleInputType, locale: LocaleInputType, limit: Int, page: Int, pagination: Boolean, select: Boolean, sort: String, trash: Boolean): PayloadKvs
   countPayloadKvs(draft: Boolean, trash: Boolean, where: PayloadKv_where, locale: LocaleInputType): countPayloadKvs
@@ -23,27 +25,35 @@ type Query {
   PayloadPreferences(draft: Boolean, where: PayloadPreference_where, fallbackLocale: FallbackLocaleInputType, locale: LocaleInputType, limit: Int, page: Int, pagination: Boolean, select: Boolean, sort: String, trash: Boolean): PayloadPreferences
   countPayloadPreferences(draft: Boolean, trash: Boolean, where: PayloadPreference_where, locale: LocaleInputType): countPayloadPreferences
   docAccessPayloadPreference(id: String!): payload_preferencesDocAccess
+  PayloadLlmInstruction(id: String!, draft: Boolean, fallbackLocale: FallbackLocaleInputType, locale: LocaleInputType, select: Boolean, trash: Boolean): PayloadLlmInstruction
+  PayloadLlmInstructions(draft: Boolean, where: PayloadLlmInstruction_where, fallbackLocale: FallbackLocaleInputType, locale: LocaleInputType, limit: Int, page: Int, pagination: Boolean, select: Boolean, sort: String, trash: Boolean): PayloadLlmInstructions
+  countPayloadLlmInstructions(draft: Boolean, trash: Boolean, where: PayloadLlmInstruction_where, locale: LocaleInputType): countPayloadLlmInstructions
+  docAccessPayloadLlmInstruction(id: String!): payload_llm_instructionsDocAccess
   Access: Access
 }
 
 type User {
   id: String!
+  _strategy: String
   firstName: String!
   lastName: String!
   fullName: String
   roles: [User_roles!]
   tenants: [User_Tenants!]
+  createdBy(locale: LocaleInputType, fallbackLocale: FallbackLocaleInputType): User_CreatedBy_Relationship
+  updatedBy(locale: LocaleInputType, fallbackLocale: FallbackLocaleInputType): User_UpdatedBy_Relationship
   updatedAt: DateTime
   createdAt: DateTime
   deletedAt: DateTime
-  enableAPIKey: Boolean
   apiKey: String
+  apiKeyLast4: String
   apiKeyIndex: String
   email: EmailAddress!
   resetPasswordToken: String
   resetPasswordExpiration: DateTime
   salt: String
   hash: String
+  resetPasswordRequestedAt: DateTime
   loginAttempts: Float
   lockUntil: DateTime
   sessions: [User_Sessions!]
@@ -65,15 +75,23 @@ type Tenant {
   name: String!
   description: String!
   domain: String!
+  createdBy(locale: LocaleInputType, fallbackLocale: FallbackLocaleInputType): Tenant_CreatedBy_Relationship
+  updatedBy(locale: LocaleInputType, fallbackLocale: FallbackLocaleInputType): Tenant_UpdatedBy_Relationship
   updatedAt: DateTime
   createdAt: DateTime
   deletedAt: DateTime
 }
 
-"""
-A date-time string at UTC, such as 2007-12-03T10:15:30Z, compliant with the `date-time` format outlined in section 5.6 of the RFC 3339 profile of the ISO 8601 standard for representation of dates and times using the Gregorian calendar.
-"""
-scalar DateTime
+type Tenant_CreatedBy_Relationship {
+  relationTo: Tenant_CreatedBy_RelationTo
+  value: Tenant_CreatedBy
+}
+
+enum Tenant_CreatedBy_RelationTo {
+  users
+}
+
+union Tenant_CreatedBy = User
 
 enum LocaleInputType {
   en
@@ -86,10 +104,48 @@ enum FallbackLocaleInputType {
   none
 }
 
+type Tenant_UpdatedBy_Relationship {
+  relationTo: Tenant_UpdatedBy_RelationTo
+  value: Tenant_UpdatedBy
+}
+
+enum Tenant_UpdatedBy_RelationTo {
+  users
+}
+
+union Tenant_UpdatedBy = User
+
+"""
+A date-time string at UTC, such as 2007-12-03T10:15:30Z, compliant with the `date-time` format outlined in section 5.6 of the RFC 3339 profile of the ISO 8601 standard for representation of dates and times using the Gregorian calendar.
+"""
+scalar DateTime
+
 enum User_Tenants_roles {
   TENANT_ADMIN
   TENANT_USER
 }
+
+type User_CreatedBy_Relationship {
+  relationTo: User_CreatedBy_RelationTo
+  value: User_CreatedBy
+}
+
+enum User_CreatedBy_RelationTo {
+  users
+}
+
+union User_CreatedBy = User
+
+type User_UpdatedBy_Relationship {
+  relationTo: User_UpdatedBy_RelationTo
+  value: User_UpdatedBy
+}
+
+enum User_UpdatedBy_RelationTo {
+  users
+}
+
+union User_UpdatedBy = User
 
 """
 A field whose value conforms to the standard internet email address format as specified in HTML Spec: https://html.spec.whatwg.org/multipage/input.html#valid-e-mail-address.
@@ -100,7 +156,17 @@ type User_Sessions {
   id: String
   createdAt: DateTime
   expiresAt: DateTime
+  refreshCount: Float
+  refreshedAt: DateTime
+  label: String
+  type: String
+  metadata: JSON
 }
+
+"""
+The `JSON` scalar type represents JSON values as specified by [ECMA-404](http://www.ecma-international.org/publications/files/ECMA-ST/ECMA-404.pdf).
+"""
+scalar JSON @specifiedBy(url: "http://www.ecma-international.org/publications/files/ECMA-ST/ECMA-404.pdf")
 
 type Users {
   docs: [User!]!
@@ -124,15 +190,22 @@ input User_where {
   tenants__tenant: User_tenants__tenant_operator
   tenants__roles: User_tenants__roles_operator
   tenants__id: User_tenants__id_operator
+  createdBy: User_createdBy_Relation
+  updatedBy: User_updatedBy_Relation
   updatedAt: User_updatedAt_operator
   createdAt: User_createdAt_operator
   deletedAt: User_deletedAt_operator
-  enableAPIKey: User_enableAPIKey_operator
   apiKey: User_apiKey_operator
+  apiKeyLast4: User_apiKeyLast4_operator
   email: User_email_operator
   sessions__id: User_sessions__id_operator
   sessions__createdAt: User_sessions__createdAt_operator
   sessions__expiresAt: User_sessions__expiresAt_operator
+  sessions__refreshCount: User_sessions__refreshCount_operator
+  sessions__refreshedAt: User_sessions__refreshedAt_operator
+  sessions__label: User_sessions__label_operator
+  sessions__type: User_sessions__type_operator
+  sessions__metadata: User_sessions__metadata_operator
   id: User_id_operator
   AND: [User_where_and]
   OR: [User_where_or]
@@ -191,11 +264,6 @@ input User_tenants__tenant_operator {
   all: [JSON]
 }
 
-"""
-The `JSON` scalar type represents JSON values as specified by [ECMA-404](http://www.ecma-international.org/publications/files/ECMA-ST/ECMA-404.pdf).
-"""
-scalar JSON @specifiedBy(url: "http://www.ecma-international.org/publications/files/ECMA-ST/ECMA-404.pdf")
-
 input User_tenants__roles_operator {
   equals: User_tenants__roles_Input
   not_equals: User_tenants__roles_Input
@@ -218,6 +286,24 @@ input User_tenants__id_operator {
   not_in: [String]
   all: [String]
   exists: Boolean
+}
+
+input User_createdBy_Relation {
+  relationTo: User_createdBy_Relation_RelationTo
+  value: JSON
+}
+
+enum User_createdBy_Relation_RelationTo {
+  users
+}
+
+input User_updatedBy_Relation {
+  relationTo: User_updatedBy_Relation_RelationTo
+  value: JSON
+}
+
+enum User_updatedBy_Relation_RelationTo {
+  users
 }
 
 input User_updatedAt_operator {
@@ -253,13 +339,18 @@ input User_deletedAt_operator {
   exists: Boolean
 }
 
-input User_enableAPIKey_operator {
-  equals: Boolean
-  not_equals: Boolean
+input User_apiKey_operator {
+  equals: String
+  not_equals: String
+  like: String
+  contains: String
+  in: [String]
+  not_in: [String]
+  all: [String]
   exists: Boolean
 }
 
-input User_apiKey_operator {
+input User_apiKeyLast4_operator {
   equals: String
   not_equals: String
   like: String
@@ -311,6 +402,59 @@ input User_sessions__expiresAt_operator {
   like: DateTime
 }
 
+input User_sessions__refreshCount_operator {
+  equals: Float
+  not_equals: Float
+  greater_than_equal: Float
+  greater_than: Float
+  less_than_equal: Float
+  less_than: Float
+  exists: Boolean
+}
+
+input User_sessions__refreshedAt_operator {
+  equals: DateTime
+  not_equals: DateTime
+  greater_than_equal: DateTime
+  greater_than: DateTime
+  less_than_equal: DateTime
+  less_than: DateTime
+  like: DateTime
+  exists: Boolean
+}
+
+input User_sessions__label_operator {
+  equals: String
+  not_equals: String
+  like: String
+  contains: String
+  in: [String]
+  not_in: [String]
+  all: [String]
+  exists: Boolean
+}
+
+input User_sessions__type_operator {
+  equals: String
+  not_equals: String
+  like: String
+  contains: String
+  in: [String]
+  not_in: [String]
+  all: [String]
+  exists: Boolean
+}
+
+input User_sessions__metadata_operator {
+  equals: JSON
+  not_equals: JSON
+  like: JSON
+  contains: JSON
+  within: JSON
+  intersects: JSON
+  exists: Boolean
+}
+
 input User_id_operator {
   equals: String
   not_equals: String
@@ -330,15 +474,22 @@ input User_where_and {
   tenants__tenant: User_tenants__tenant_operator
   tenants__roles: User_tenants__roles_operator
   tenants__id: User_tenants__id_operator
+  createdBy: User_createdBy_Relation
+  updatedBy: User_updatedBy_Relation
   updatedAt: User_updatedAt_operator
   createdAt: User_createdAt_operator
   deletedAt: User_deletedAt_operator
-  enableAPIKey: User_enableAPIKey_operator
   apiKey: User_apiKey_operator
+  apiKeyLast4: User_apiKeyLast4_operator
   email: User_email_operator
   sessions__id: User_sessions__id_operator
   sessions__createdAt: User_sessions__createdAt_operator
   sessions__expiresAt: User_sessions__expiresAt_operator
+  sessions__refreshCount: User_sessions__refreshCount_operator
+  sessions__refreshedAt: User_sessions__refreshedAt_operator
+  sessions__label: User_sessions__label_operator
+  sessions__type: User_sessions__type_operator
+  sessions__metadata: User_sessions__metadata_operator
   id: User_id_operator
   AND: [User_where_and]
   OR: [User_where_or]
@@ -352,15 +503,22 @@ input User_where_or {
   tenants__tenant: User_tenants__tenant_operator
   tenants__roles: User_tenants__roles_operator
   tenants__id: User_tenants__id_operator
+  createdBy: User_createdBy_Relation
+  updatedBy: User_updatedBy_Relation
   updatedAt: User_updatedAt_operator
   createdAt: User_createdAt_operator
   deletedAt: User_deletedAt_operator
-  enableAPIKey: User_enableAPIKey_operator
   apiKey: User_apiKey_operator
+  apiKeyLast4: User_apiKeyLast4_operator
   email: User_email_operator
   sessions__id: User_sessions__id_operator
   sessions__createdAt: User_sessions__createdAt_operator
   sessions__expiresAt: User_sessions__expiresAt_operator
+  sessions__refreshCount: User_sessions__refreshCount_operator
+  sessions__refreshedAt: User_sessions__refreshedAt_operator
+  sessions__label: User_sessions__label_operator
+  sessions__type: User_sessions__type_operator
+  sessions__metadata: User_sessions__metadata_operator
   id: User_id_operator
   AND: [User_where_and]
   OR: [User_where_or]
@@ -376,6 +534,7 @@ type usersDocAccess {
   read: UsersReadDocAccess
   update: UsersUpdateDocAccess
   delete: UsersDeleteDocAccess
+  validate: UsersValidateDocAccess
   unlock: UsersUnlockDocAccess
   readVersions: UsersReadVersionsDocAccess
 }
@@ -386,11 +545,13 @@ type UsersDocAccessFields {
   fullName: UsersDocAccessFields_fullName
   roles: UsersDocAccessFields_roles
   tenants: UsersDocAccessFields_tenants
+  createdBy: UsersDocAccessFields_createdBy
+  updatedBy: UsersDocAccessFields_updatedBy
   updatedAt: UsersDocAccessFields_updatedAt
   createdAt: UsersDocAccessFields_createdAt
   deletedAt: UsersDocAccessFields_deletedAt
-  enableAPIKey: UsersDocAccessFields_enableAPIKey
   apiKey: UsersDocAccessFields_apiKey
+  apiKeyLast4: UsersDocAccessFields_apiKeyLast4
   email: UsersDocAccessFields_email
   sessions: UsersDocAccessFields_sessions
 }
@@ -400,6 +561,7 @@ type UsersDocAccessFields_firstName {
   read: UsersDocAccessFields_firstName_Read
   update: UsersDocAccessFields_firstName_Update
   delete: UsersDocAccessFields_firstName_Delete
+  validate: UsersDocAccessFields_firstName_Validate
 }
 
 type UsersDocAccessFields_firstName_Create {
@@ -418,11 +580,16 @@ type UsersDocAccessFields_firstName_Delete {
   permission: Boolean!
 }
 
+type UsersDocAccessFields_firstName_Validate {
+  permission: Boolean!
+}
+
 type UsersDocAccessFields_lastName {
   create: UsersDocAccessFields_lastName_Create
   read: UsersDocAccessFields_lastName_Read
   update: UsersDocAccessFields_lastName_Update
   delete: UsersDocAccessFields_lastName_Delete
+  validate: UsersDocAccessFields_lastName_Validate
 }
 
 type UsersDocAccessFields_lastName_Create {
@@ -441,11 +608,16 @@ type UsersDocAccessFields_lastName_Delete {
   permission: Boolean!
 }
 
+type UsersDocAccessFields_lastName_Validate {
+  permission: Boolean!
+}
+
 type UsersDocAccessFields_fullName {
   create: UsersDocAccessFields_fullName_Create
   read: UsersDocAccessFields_fullName_Read
   update: UsersDocAccessFields_fullName_Update
   delete: UsersDocAccessFields_fullName_Delete
+  validate: UsersDocAccessFields_fullName_Validate
 }
 
 type UsersDocAccessFields_fullName_Create {
@@ -464,11 +636,16 @@ type UsersDocAccessFields_fullName_Delete {
   permission: Boolean!
 }
 
+type UsersDocAccessFields_fullName_Validate {
+  permission: Boolean!
+}
+
 type UsersDocAccessFields_roles {
   create: UsersDocAccessFields_roles_Create
   read: UsersDocAccessFields_roles_Read
   update: UsersDocAccessFields_roles_Update
   delete: UsersDocAccessFields_roles_Delete
+  validate: UsersDocAccessFields_roles_Validate
 }
 
 type UsersDocAccessFields_roles_Create {
@@ -487,11 +664,16 @@ type UsersDocAccessFields_roles_Delete {
   permission: Boolean!
 }
 
+type UsersDocAccessFields_roles_Validate {
+  permission: Boolean!
+}
+
 type UsersDocAccessFields_tenants {
   create: UsersDocAccessFields_tenants_Create
   read: UsersDocAccessFields_tenants_Read
   update: UsersDocAccessFields_tenants_Update
   delete: UsersDocAccessFields_tenants_Delete
+  validate: UsersDocAccessFields_tenants_Validate
   fields: UsersDocAccessFields_tenants_Fields
 }
 
@@ -511,6 +693,10 @@ type UsersDocAccessFields_tenants_Delete {
   permission: Boolean!
 }
 
+type UsersDocAccessFields_tenants_Validate {
+  permission: Boolean!
+}
+
 type UsersDocAccessFields_tenants_Fields {
   tenant: UsersDocAccessFields_tenants_tenant
   roles: UsersDocAccessFields_tenants_roles
@@ -522,6 +708,7 @@ type UsersDocAccessFields_tenants_tenant {
   read: UsersDocAccessFields_tenants_tenant_Read
   update: UsersDocAccessFields_tenants_tenant_Update
   delete: UsersDocAccessFields_tenants_tenant_Delete
+  validate: UsersDocAccessFields_tenants_tenant_Validate
 }
 
 type UsersDocAccessFields_tenants_tenant_Create {
@@ -540,11 +727,16 @@ type UsersDocAccessFields_tenants_tenant_Delete {
   permission: Boolean!
 }
 
+type UsersDocAccessFields_tenants_tenant_Validate {
+  permission: Boolean!
+}
+
 type UsersDocAccessFields_tenants_roles {
   create: UsersDocAccessFields_tenants_roles_Create
   read: UsersDocAccessFields_tenants_roles_Read
   update: UsersDocAccessFields_tenants_roles_Update
   delete: UsersDocAccessFields_tenants_roles_Delete
+  validate: UsersDocAccessFields_tenants_roles_Validate
 }
 
 type UsersDocAccessFields_tenants_roles_Create {
@@ -563,11 +755,16 @@ type UsersDocAccessFields_tenants_roles_Delete {
   permission: Boolean!
 }
 
+type UsersDocAccessFields_tenants_roles_Validate {
+  permission: Boolean!
+}
+
 type UsersDocAccessFields_tenants_id {
   create: UsersDocAccessFields_tenants_id_Create
   read: UsersDocAccessFields_tenants_id_Read
   update: UsersDocAccessFields_tenants_id_Update
   delete: UsersDocAccessFields_tenants_id_Delete
+  validate: UsersDocAccessFields_tenants_id_Validate
 }
 
 type UsersDocAccessFields_tenants_id_Create {
@@ -586,11 +783,72 @@ type UsersDocAccessFields_tenants_id_Delete {
   permission: Boolean!
 }
 
+type UsersDocAccessFields_tenants_id_Validate {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_createdBy {
+  create: UsersDocAccessFields_createdBy_Create
+  read: UsersDocAccessFields_createdBy_Read
+  update: UsersDocAccessFields_createdBy_Update
+  delete: UsersDocAccessFields_createdBy_Delete
+  validate: UsersDocAccessFields_createdBy_Validate
+}
+
+type UsersDocAccessFields_createdBy_Create {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_createdBy_Read {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_createdBy_Update {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_createdBy_Delete {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_createdBy_Validate {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_updatedBy {
+  create: UsersDocAccessFields_updatedBy_Create
+  read: UsersDocAccessFields_updatedBy_Read
+  update: UsersDocAccessFields_updatedBy_Update
+  delete: UsersDocAccessFields_updatedBy_Delete
+  validate: UsersDocAccessFields_updatedBy_Validate
+}
+
+type UsersDocAccessFields_updatedBy_Create {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_updatedBy_Read {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_updatedBy_Update {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_updatedBy_Delete {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_updatedBy_Validate {
+  permission: Boolean!
+}
+
 type UsersDocAccessFields_updatedAt {
   create: UsersDocAccessFields_updatedAt_Create
   read: UsersDocAccessFields_updatedAt_Read
   update: UsersDocAccessFields_updatedAt_Update
   delete: UsersDocAccessFields_updatedAt_Delete
+  validate: UsersDocAccessFields_updatedAt_Validate
 }
 
 type UsersDocAccessFields_updatedAt_Create {
@@ -609,11 +867,16 @@ type UsersDocAccessFields_updatedAt_Delete {
   permission: Boolean!
 }
 
+type UsersDocAccessFields_updatedAt_Validate {
+  permission: Boolean!
+}
+
 type UsersDocAccessFields_createdAt {
   create: UsersDocAccessFields_createdAt_Create
   read: UsersDocAccessFields_createdAt_Read
   update: UsersDocAccessFields_createdAt_Update
   delete: UsersDocAccessFields_createdAt_Delete
+  validate: UsersDocAccessFields_createdAt_Validate
 }
 
 type UsersDocAccessFields_createdAt_Create {
@@ -632,11 +895,16 @@ type UsersDocAccessFields_createdAt_Delete {
   permission: Boolean!
 }
 
+type UsersDocAccessFields_createdAt_Validate {
+  permission: Boolean!
+}
+
 type UsersDocAccessFields_deletedAt {
   create: UsersDocAccessFields_deletedAt_Create
   read: UsersDocAccessFields_deletedAt_Read
   update: UsersDocAccessFields_deletedAt_Update
   delete: UsersDocAccessFields_deletedAt_Delete
+  validate: UsersDocAccessFields_deletedAt_Validate
 }
 
 type UsersDocAccessFields_deletedAt_Create {
@@ -655,26 +923,7 @@ type UsersDocAccessFields_deletedAt_Delete {
   permission: Boolean!
 }
 
-type UsersDocAccessFields_enableAPIKey {
-  create: UsersDocAccessFields_enableAPIKey_Create
-  read: UsersDocAccessFields_enableAPIKey_Read
-  update: UsersDocAccessFields_enableAPIKey_Update
-  delete: UsersDocAccessFields_enableAPIKey_Delete
-}
-
-type UsersDocAccessFields_enableAPIKey_Create {
-  permission: Boolean!
-}
-
-type UsersDocAccessFields_enableAPIKey_Read {
-  permission: Boolean!
-}
-
-type UsersDocAccessFields_enableAPIKey_Update {
-  permission: Boolean!
-}
-
-type UsersDocAccessFields_enableAPIKey_Delete {
+type UsersDocAccessFields_deletedAt_Validate {
   permission: Boolean!
 }
 
@@ -683,6 +932,7 @@ type UsersDocAccessFields_apiKey {
   read: UsersDocAccessFields_apiKey_Read
   update: UsersDocAccessFields_apiKey_Update
   delete: UsersDocAccessFields_apiKey_Delete
+  validate: UsersDocAccessFields_apiKey_Validate
 }
 
 type UsersDocAccessFields_apiKey_Create {
@@ -701,11 +951,44 @@ type UsersDocAccessFields_apiKey_Delete {
   permission: Boolean!
 }
 
+type UsersDocAccessFields_apiKey_Validate {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_apiKeyLast4 {
+  create: UsersDocAccessFields_apiKeyLast4_Create
+  read: UsersDocAccessFields_apiKeyLast4_Read
+  update: UsersDocAccessFields_apiKeyLast4_Update
+  delete: UsersDocAccessFields_apiKeyLast4_Delete
+  validate: UsersDocAccessFields_apiKeyLast4_Validate
+}
+
+type UsersDocAccessFields_apiKeyLast4_Create {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_apiKeyLast4_Read {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_apiKeyLast4_Update {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_apiKeyLast4_Delete {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_apiKeyLast4_Validate {
+  permission: Boolean!
+}
+
 type UsersDocAccessFields_email {
   create: UsersDocAccessFields_email_Create
   read: UsersDocAccessFields_email_Read
   update: UsersDocAccessFields_email_Update
   delete: UsersDocAccessFields_email_Delete
+  validate: UsersDocAccessFields_email_Validate
 }
 
 type UsersDocAccessFields_email_Create {
@@ -724,11 +1007,16 @@ type UsersDocAccessFields_email_Delete {
   permission: Boolean!
 }
 
+type UsersDocAccessFields_email_Validate {
+  permission: Boolean!
+}
+
 type UsersDocAccessFields_sessions {
   create: UsersDocAccessFields_sessions_Create
   read: UsersDocAccessFields_sessions_Read
   update: UsersDocAccessFields_sessions_Update
   delete: UsersDocAccessFields_sessions_Delete
+  validate: UsersDocAccessFields_sessions_Validate
   fields: UsersDocAccessFields_sessions_Fields
 }
 
@@ -748,10 +1036,19 @@ type UsersDocAccessFields_sessions_Delete {
   permission: Boolean!
 }
 
+type UsersDocAccessFields_sessions_Validate {
+  permission: Boolean!
+}
+
 type UsersDocAccessFields_sessions_Fields {
   id: UsersDocAccessFields_sessions_id
   createdAt: UsersDocAccessFields_sessions_createdAt
   expiresAt: UsersDocAccessFields_sessions_expiresAt
+  refreshCount: UsersDocAccessFields_sessions_refreshCount
+  refreshedAt: UsersDocAccessFields_sessions_refreshedAt
+  label: UsersDocAccessFields_sessions_label
+  type: UsersDocAccessFields_sessions_type
+  metadata: UsersDocAccessFields_sessions_metadata
 }
 
 type UsersDocAccessFields_sessions_id {
@@ -759,6 +1056,7 @@ type UsersDocAccessFields_sessions_id {
   read: UsersDocAccessFields_sessions_id_Read
   update: UsersDocAccessFields_sessions_id_Update
   delete: UsersDocAccessFields_sessions_id_Delete
+  validate: UsersDocAccessFields_sessions_id_Validate
 }
 
 type UsersDocAccessFields_sessions_id_Create {
@@ -777,11 +1075,16 @@ type UsersDocAccessFields_sessions_id_Delete {
   permission: Boolean!
 }
 
+type UsersDocAccessFields_sessions_id_Validate {
+  permission: Boolean!
+}
+
 type UsersDocAccessFields_sessions_createdAt {
   create: UsersDocAccessFields_sessions_createdAt_Create
   read: UsersDocAccessFields_sessions_createdAt_Read
   update: UsersDocAccessFields_sessions_createdAt_Update
   delete: UsersDocAccessFields_sessions_createdAt_Delete
+  validate: UsersDocAccessFields_sessions_createdAt_Validate
 }
 
 type UsersDocAccessFields_sessions_createdAt_Create {
@@ -800,11 +1103,16 @@ type UsersDocAccessFields_sessions_createdAt_Delete {
   permission: Boolean!
 }
 
+type UsersDocAccessFields_sessions_createdAt_Validate {
+  permission: Boolean!
+}
+
 type UsersDocAccessFields_sessions_expiresAt {
   create: UsersDocAccessFields_sessions_expiresAt_Create
   read: UsersDocAccessFields_sessions_expiresAt_Read
   update: UsersDocAccessFields_sessions_expiresAt_Update
   delete: UsersDocAccessFields_sessions_expiresAt_Delete
+  validate: UsersDocAccessFields_sessions_expiresAt_Validate
 }
 
 type UsersDocAccessFields_sessions_expiresAt_Create {
@@ -820,6 +1128,150 @@ type UsersDocAccessFields_sessions_expiresAt_Update {
 }
 
 type UsersDocAccessFields_sessions_expiresAt_Delete {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_sessions_expiresAt_Validate {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_sessions_refreshCount {
+  create: UsersDocAccessFields_sessions_refreshCount_Create
+  read: UsersDocAccessFields_sessions_refreshCount_Read
+  update: UsersDocAccessFields_sessions_refreshCount_Update
+  delete: UsersDocAccessFields_sessions_refreshCount_Delete
+  validate: UsersDocAccessFields_sessions_refreshCount_Validate
+}
+
+type UsersDocAccessFields_sessions_refreshCount_Create {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_sessions_refreshCount_Read {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_sessions_refreshCount_Update {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_sessions_refreshCount_Delete {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_sessions_refreshCount_Validate {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_sessions_refreshedAt {
+  create: UsersDocAccessFields_sessions_refreshedAt_Create
+  read: UsersDocAccessFields_sessions_refreshedAt_Read
+  update: UsersDocAccessFields_sessions_refreshedAt_Update
+  delete: UsersDocAccessFields_sessions_refreshedAt_Delete
+  validate: UsersDocAccessFields_sessions_refreshedAt_Validate
+}
+
+type UsersDocAccessFields_sessions_refreshedAt_Create {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_sessions_refreshedAt_Read {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_sessions_refreshedAt_Update {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_sessions_refreshedAt_Delete {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_sessions_refreshedAt_Validate {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_sessions_label {
+  create: UsersDocAccessFields_sessions_label_Create
+  read: UsersDocAccessFields_sessions_label_Read
+  update: UsersDocAccessFields_sessions_label_Update
+  delete: UsersDocAccessFields_sessions_label_Delete
+  validate: UsersDocAccessFields_sessions_label_Validate
+}
+
+type UsersDocAccessFields_sessions_label_Create {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_sessions_label_Read {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_sessions_label_Update {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_sessions_label_Delete {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_sessions_label_Validate {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_sessions_type {
+  create: UsersDocAccessFields_sessions_type_Create
+  read: UsersDocAccessFields_sessions_type_Read
+  update: UsersDocAccessFields_sessions_type_Update
+  delete: UsersDocAccessFields_sessions_type_Delete
+  validate: UsersDocAccessFields_sessions_type_Validate
+}
+
+type UsersDocAccessFields_sessions_type_Create {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_sessions_type_Read {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_sessions_type_Update {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_sessions_type_Delete {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_sessions_type_Validate {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_sessions_metadata {
+  create: UsersDocAccessFields_sessions_metadata_Create
+  read: UsersDocAccessFields_sessions_metadata_Read
+  update: UsersDocAccessFields_sessions_metadata_Update
+  delete: UsersDocAccessFields_sessions_metadata_Delete
+  validate: UsersDocAccessFields_sessions_metadata_Validate
+}
+
+type UsersDocAccessFields_sessions_metadata_Create {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_sessions_metadata_Read {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_sessions_metadata_Update {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_sessions_metadata_Delete {
+  permission: Boolean!
+}
+
+type UsersDocAccessFields_sessions_metadata_Validate {
   permission: Boolean!
 }
 
@@ -848,6 +1300,11 @@ type UsersDeleteDocAccess {
   where: JSONObject
 }
 
+type UsersValidateDocAccess {
+  permission: Boolean!
+  where: JSONObject
+}
+
 type UsersUnlockDocAccess {
   permission: Boolean!
   where: JSONObject
@@ -872,17 +1329,20 @@ type UserVersion_Version {
   fullName: String
   roles: [UserVersion_Version_roles!]
   tenants: [UserVersion_Version_Tenants!]
+  createdBy(locale: LocaleInputType, fallbackLocale: FallbackLocaleInputType): UserVersion_Version_CreatedBy_Relationship
+  updatedBy(locale: LocaleInputType, fallbackLocale: FallbackLocaleInputType): UserVersion_Version_UpdatedBy_Relationship
   updatedAt: DateTime
   createdAt: DateTime
   deletedAt: DateTime
-  enableAPIKey: Boolean
   apiKey: String
+  apiKeyLast4: String
   apiKeyIndex: String
   email: EmailAddress
   resetPasswordToken: String
   resetPasswordExpiration: DateTime
   salt: String
   hash: String
+  resetPasswordRequestedAt: DateTime
   loginAttempts: Float
   lockUntil: DateTime
   sessions: [UserVersion_Version_Sessions!]
@@ -904,10 +1364,37 @@ enum UserVersion_Version_Tenants_roles {
   TENANT_USER
 }
 
+type UserVersion_Version_CreatedBy_Relationship {
+  relationTo: UserVersion_Version_CreatedBy_RelationTo
+  value: UserVersion_Version_CreatedBy
+}
+
+enum UserVersion_Version_CreatedBy_RelationTo {
+  users
+}
+
+union UserVersion_Version_CreatedBy = User
+
+type UserVersion_Version_UpdatedBy_Relationship {
+  relationTo: UserVersion_Version_UpdatedBy_RelationTo
+  value: UserVersion_Version_UpdatedBy
+}
+
+enum UserVersion_Version_UpdatedBy_RelationTo {
+  users
+}
+
+union UserVersion_Version_UpdatedBy = User
+
 type UserVersion_Version_Sessions {
   id: String
   createdAt: DateTime
   expiresAt: DateTime
+  refreshCount: Float
+  refreshedAt: DateTime
+  label: String
+  type: String
+  metadata: JSON
 }
 
 type versionsUsers {
@@ -933,22 +1420,30 @@ input versionsUser_where {
   version__tenants__tenant: versionsUser_version__tenants__tenant_operator
   version__tenants__roles: versionsUser_version__tenants__roles_operator
   version__tenants__id: versionsUser_version__tenants__id_operator
+  version__createdBy: versionsUser_version__createdBy_Relation
+  version__updatedBy: versionsUser_version__updatedBy_Relation
   version__updatedAt: versionsUser_version__updatedAt_operator
   version__createdAt: versionsUser_version__createdAt_operator
   version__deletedAt: versionsUser_version__deletedAt_operator
-  version__enableAPIKey: versionsUser_version__enableAPIKey_operator
   version__apiKey: versionsUser_version__apiKey_operator
+  version__apiKeyLast4: versionsUser_version__apiKeyLast4_operator
   version__apiKeyIndex: versionsUser_version__apiKeyIndex_operator
   version__email: versionsUser_version__email_operator
   version__resetPasswordToken: versionsUser_version__resetPasswordToken_operator
   version__resetPasswordExpiration: versionsUser_version__resetPasswordExpiration_operator
   version__salt: versionsUser_version__salt_operator
   version__hash: versionsUser_version__hash_operator
+  version__resetPasswordRequestedAt: versionsUser_version__resetPasswordRequestedAt_operator
   version__loginAttempts: versionsUser_version__loginAttempts_operator
   version__lockUntil: versionsUser_version__lockUntil_operator
   version__sessions__id: versionsUser_version__sessions__id_operator
   version__sessions__createdAt: versionsUser_version__sessions__createdAt_operator
   version__sessions__expiresAt: versionsUser_version__sessions__expiresAt_operator
+  version__sessions__refreshCount: versionsUser_version__sessions__refreshCount_operator
+  version__sessions__refreshedAt: versionsUser_version__sessions__refreshedAt_operator
+  version__sessions__label: versionsUser_version__sessions__label_operator
+  version__sessions__type: versionsUser_version__sessions__type_operator
+  version__sessions__metadata: versionsUser_version__sessions__metadata_operator
   createdAt: versionsUser_createdAt_operator
   updatedAt: versionsUser_updatedAt_operator
   id: versionsUser_id_operator
@@ -1042,6 +1537,24 @@ input versionsUser_version__tenants__id_operator {
   exists: Boolean
 }
 
+input versionsUser_version__createdBy_Relation {
+  relationTo: versionsUser_version__createdBy_Relation_RelationTo
+  value: JSON
+}
+
+enum versionsUser_version__createdBy_Relation_RelationTo {
+  users
+}
+
+input versionsUser_version__updatedBy_Relation {
+  relationTo: versionsUser_version__updatedBy_Relation_RelationTo
+  value: JSON
+}
+
+enum versionsUser_version__updatedBy_Relation_RelationTo {
+  users
+}
+
 input versionsUser_version__updatedAt_operator {
   equals: DateTime
   not_equals: DateTime
@@ -1075,13 +1588,18 @@ input versionsUser_version__deletedAt_operator {
   exists: Boolean
 }
 
-input versionsUser_version__enableAPIKey_operator {
-  equals: Boolean
-  not_equals: Boolean
+input versionsUser_version__apiKey_operator {
+  equals: String
+  not_equals: String
+  like: String
+  contains: String
+  in: [String]
+  not_in: [String]
+  all: [String]
   exists: Boolean
 }
 
-input versionsUser_version__apiKey_operator {
+input versionsUser_version__apiKeyLast4_operator {
   equals: String
   not_equals: String
   like: String
@@ -1157,6 +1675,17 @@ input versionsUser_version__hash_operator {
   exists: Boolean
 }
 
+input versionsUser_version__resetPasswordRequestedAt_operator {
+  equals: DateTime
+  not_equals: DateTime
+  greater_than_equal: DateTime
+  greater_than: DateTime
+  less_than_equal: DateTime
+  less_than: DateTime
+  like: DateTime
+  exists: Boolean
+}
+
 input versionsUser_version__loginAttempts_operator {
   equals: Float
   not_equals: Float
@@ -1209,6 +1738,59 @@ input versionsUser_version__sessions__expiresAt_operator {
   like: DateTime
 }
 
+input versionsUser_version__sessions__refreshCount_operator {
+  equals: Float
+  not_equals: Float
+  greater_than_equal: Float
+  greater_than: Float
+  less_than_equal: Float
+  less_than: Float
+  exists: Boolean
+}
+
+input versionsUser_version__sessions__refreshedAt_operator {
+  equals: DateTime
+  not_equals: DateTime
+  greater_than_equal: DateTime
+  greater_than: DateTime
+  less_than_equal: DateTime
+  less_than: DateTime
+  like: DateTime
+  exists: Boolean
+}
+
+input versionsUser_version__sessions__label_operator {
+  equals: String
+  not_equals: String
+  like: String
+  contains: String
+  in: [String]
+  not_in: [String]
+  all: [String]
+  exists: Boolean
+}
+
+input versionsUser_version__sessions__type_operator {
+  equals: String
+  not_equals: String
+  like: String
+  contains: String
+  in: [String]
+  not_in: [String]
+  all: [String]
+  exists: Boolean
+}
+
+input versionsUser_version__sessions__metadata_operator {
+  equals: JSON
+  not_equals: JSON
+  like: JSON
+  contains: JSON
+  within: JSON
+  intersects: JSON
+  exists: Boolean
+}
+
 input versionsUser_createdAt_operator {
   equals: DateTime
   not_equals: DateTime
@@ -1251,22 +1833,30 @@ input versionsUser_where_and {
   version__tenants__tenant: versionsUser_version__tenants__tenant_operator
   version__tenants__roles: versionsUser_version__tenants__roles_operator
   version__tenants__id: versionsUser_version__tenants__id_operator
+  version__createdBy: versionsUser_version__createdBy_Relation
+  version__updatedBy: versionsUser_version__updatedBy_Relation
   version__updatedAt: versionsUser_version__updatedAt_operator
   version__createdAt: versionsUser_version__createdAt_operator
   version__deletedAt: versionsUser_version__deletedAt_operator
-  version__enableAPIKey: versionsUser_version__enableAPIKey_operator
   version__apiKey: versionsUser_version__apiKey_operator
+  version__apiKeyLast4: versionsUser_version__apiKeyLast4_operator
   version__apiKeyIndex: versionsUser_version__apiKeyIndex_operator
   version__email: versionsUser_version__email_operator
   version__resetPasswordToken: versionsUser_version__resetPasswordToken_operator
   version__resetPasswordExpiration: versionsUser_version__resetPasswordExpiration_operator
   version__salt: versionsUser_version__salt_operator
   version__hash: versionsUser_version__hash_operator
+  version__resetPasswordRequestedAt: versionsUser_version__resetPasswordRequestedAt_operator
   version__loginAttempts: versionsUser_version__loginAttempts_operator
   version__lockUntil: versionsUser_version__lockUntil_operator
   version__sessions__id: versionsUser_version__sessions__id_operator
   version__sessions__createdAt: versionsUser_version__sessions__createdAt_operator
   version__sessions__expiresAt: versionsUser_version__sessions__expiresAt_operator
+  version__sessions__refreshCount: versionsUser_version__sessions__refreshCount_operator
+  version__sessions__refreshedAt: versionsUser_version__sessions__refreshedAt_operator
+  version__sessions__label: versionsUser_version__sessions__label_operator
+  version__sessions__type: versionsUser_version__sessions__type_operator
+  version__sessions__metadata: versionsUser_version__sessions__metadata_operator
   createdAt: versionsUser_createdAt_operator
   updatedAt: versionsUser_updatedAt_operator
   id: versionsUser_id_operator
@@ -1283,22 +1873,30 @@ input versionsUser_where_or {
   version__tenants__tenant: versionsUser_version__tenants__tenant_operator
   version__tenants__roles: versionsUser_version__tenants__roles_operator
   version__tenants__id: versionsUser_version__tenants__id_operator
+  version__createdBy: versionsUser_version__createdBy_Relation
+  version__updatedBy: versionsUser_version__updatedBy_Relation
   version__updatedAt: versionsUser_version__updatedAt_operator
   version__createdAt: versionsUser_version__createdAt_operator
   version__deletedAt: versionsUser_version__deletedAt_operator
-  version__enableAPIKey: versionsUser_version__enableAPIKey_operator
   version__apiKey: versionsUser_version__apiKey_operator
+  version__apiKeyLast4: versionsUser_version__apiKeyLast4_operator
   version__apiKeyIndex: versionsUser_version__apiKeyIndex_operator
   version__email: versionsUser_version__email_operator
   version__resetPasswordToken: versionsUser_version__resetPasswordToken_operator
   version__resetPasswordExpiration: versionsUser_version__resetPasswordExpiration_operator
   version__salt: versionsUser_version__salt_operator
   version__hash: versionsUser_version__hash_operator
+  version__resetPasswordRequestedAt: versionsUser_version__resetPasswordRequestedAt_operator
   version__loginAttempts: versionsUser_version__loginAttempts_operator
   version__lockUntil: versionsUser_version__lockUntil_operator
   version__sessions__id: versionsUser_version__sessions__id_operator
   version__sessions__createdAt: versionsUser_version__sessions__createdAt_operator
   version__sessions__expiresAt: versionsUser_version__sessions__expiresAt_operator
+  version__sessions__refreshCount: versionsUser_version__sessions__refreshCount_operator
+  version__sessions__refreshedAt: versionsUser_version__sessions__refreshedAt_operator
+  version__sessions__label: versionsUser_version__sessions__label_operator
+  version__sessions__type: versionsUser_version__sessions__type_operator
+  version__sessions__metadata: versionsUser_version__sessions__metadata_operator
   createdAt: versionsUser_createdAt_operator
   updatedAt: versionsUser_updatedAt_operator
   id: versionsUser_id_operator
@@ -1309,7 +1907,6 @@ input versionsUser_where_or {
 type usersMe {
   collection: String
   exp: Int
-  strategy: String
   token: String
   user: User
 }
@@ -1332,6 +1929,8 @@ input Tenant_where {
   name: Tenant_name_operator
   description: Tenant_description_operator
   domain: Tenant_domain_operator
+  createdBy: Tenant_createdBy_Relation
+  updatedBy: Tenant_updatedBy_Relation
   updatedAt: Tenant_updatedAt_operator
   createdAt: Tenant_createdAt_operator
   deletedAt: Tenant_deletedAt_operator
@@ -1365,6 +1964,24 @@ input Tenant_domain_operator {
   in: [String]
   not_in: [String]
   all: [String]
+}
+
+input Tenant_createdBy_Relation {
+  relationTo: Tenant_createdBy_Relation_RelationTo
+  value: JSON
+}
+
+enum Tenant_createdBy_Relation_RelationTo {
+  users
+}
+
+input Tenant_updatedBy_Relation {
+  relationTo: Tenant_updatedBy_Relation_RelationTo
+  value: JSON
+}
+
+enum Tenant_updatedBy_Relation_RelationTo {
+  users
 }
 
 input Tenant_updatedAt_operator {
@@ -1415,6 +2032,8 @@ input Tenant_where_and {
   name: Tenant_name_operator
   description: Tenant_description_operator
   domain: Tenant_domain_operator
+  createdBy: Tenant_createdBy_Relation
+  updatedBy: Tenant_updatedBy_Relation
   updatedAt: Tenant_updatedAt_operator
   createdAt: Tenant_createdAt_operator
   deletedAt: Tenant_deletedAt_operator
@@ -1427,6 +2046,8 @@ input Tenant_where_or {
   name: Tenant_name_operator
   description: Tenant_description_operator
   domain: Tenant_domain_operator
+  createdBy: Tenant_createdBy_Relation
+  updatedBy: Tenant_updatedBy_Relation
   updatedAt: Tenant_updatedAt_operator
   createdAt: Tenant_createdAt_operator
   deletedAt: Tenant_deletedAt_operator
@@ -1445,12 +2066,16 @@ type tenantsDocAccess {
   read: TenantsReadDocAccess
   update: TenantsUpdateDocAccess
   delete: TenantsDeleteDocAccess
+  validate: TenantsValidateDocAccess
+  readVersions: TenantsReadVersionsDocAccess
 }
 
 type TenantsDocAccessFields {
   name: TenantsDocAccessFields_name
   description: TenantsDocAccessFields_description
   domain: TenantsDocAccessFields_domain
+  createdBy: TenantsDocAccessFields_createdBy
+  updatedBy: TenantsDocAccessFields_updatedBy
   updatedAt: TenantsDocAccessFields_updatedAt
   createdAt: TenantsDocAccessFields_createdAt
   deletedAt: TenantsDocAccessFields_deletedAt
@@ -1461,6 +2086,7 @@ type TenantsDocAccessFields_name {
   read: TenantsDocAccessFields_name_Read
   update: TenantsDocAccessFields_name_Update
   delete: TenantsDocAccessFields_name_Delete
+  validate: TenantsDocAccessFields_name_Validate
 }
 
 type TenantsDocAccessFields_name_Create {
@@ -1479,11 +2105,16 @@ type TenantsDocAccessFields_name_Delete {
   permission: Boolean!
 }
 
+type TenantsDocAccessFields_name_Validate {
+  permission: Boolean!
+}
+
 type TenantsDocAccessFields_description {
   create: TenantsDocAccessFields_description_Create
   read: TenantsDocAccessFields_description_Read
   update: TenantsDocAccessFields_description_Update
   delete: TenantsDocAccessFields_description_Delete
+  validate: TenantsDocAccessFields_description_Validate
 }
 
 type TenantsDocAccessFields_description_Create {
@@ -1502,11 +2133,16 @@ type TenantsDocAccessFields_description_Delete {
   permission: Boolean!
 }
 
+type TenantsDocAccessFields_description_Validate {
+  permission: Boolean!
+}
+
 type TenantsDocAccessFields_domain {
   create: TenantsDocAccessFields_domain_Create
   read: TenantsDocAccessFields_domain_Read
   update: TenantsDocAccessFields_domain_Update
   delete: TenantsDocAccessFields_domain_Delete
+  validate: TenantsDocAccessFields_domain_Validate
 }
 
 type TenantsDocAccessFields_domain_Create {
@@ -1525,11 +2161,72 @@ type TenantsDocAccessFields_domain_Delete {
   permission: Boolean!
 }
 
+type TenantsDocAccessFields_domain_Validate {
+  permission: Boolean!
+}
+
+type TenantsDocAccessFields_createdBy {
+  create: TenantsDocAccessFields_createdBy_Create
+  read: TenantsDocAccessFields_createdBy_Read
+  update: TenantsDocAccessFields_createdBy_Update
+  delete: TenantsDocAccessFields_createdBy_Delete
+  validate: TenantsDocAccessFields_createdBy_Validate
+}
+
+type TenantsDocAccessFields_createdBy_Create {
+  permission: Boolean!
+}
+
+type TenantsDocAccessFields_createdBy_Read {
+  permission: Boolean!
+}
+
+type TenantsDocAccessFields_createdBy_Update {
+  permission: Boolean!
+}
+
+type TenantsDocAccessFields_createdBy_Delete {
+  permission: Boolean!
+}
+
+type TenantsDocAccessFields_createdBy_Validate {
+  permission: Boolean!
+}
+
+type TenantsDocAccessFields_updatedBy {
+  create: TenantsDocAccessFields_updatedBy_Create
+  read: TenantsDocAccessFields_updatedBy_Read
+  update: TenantsDocAccessFields_updatedBy_Update
+  delete: TenantsDocAccessFields_updatedBy_Delete
+  validate: TenantsDocAccessFields_updatedBy_Validate
+}
+
+type TenantsDocAccessFields_updatedBy_Create {
+  permission: Boolean!
+}
+
+type TenantsDocAccessFields_updatedBy_Read {
+  permission: Boolean!
+}
+
+type TenantsDocAccessFields_updatedBy_Update {
+  permission: Boolean!
+}
+
+type TenantsDocAccessFields_updatedBy_Delete {
+  permission: Boolean!
+}
+
+type TenantsDocAccessFields_updatedBy_Validate {
+  permission: Boolean!
+}
+
 type TenantsDocAccessFields_updatedAt {
   create: TenantsDocAccessFields_updatedAt_Create
   read: TenantsDocAccessFields_updatedAt_Read
   update: TenantsDocAccessFields_updatedAt_Update
   delete: TenantsDocAccessFields_updatedAt_Delete
+  validate: TenantsDocAccessFields_updatedAt_Validate
 }
 
 type TenantsDocAccessFields_updatedAt_Create {
@@ -1548,11 +2245,16 @@ type TenantsDocAccessFields_updatedAt_Delete {
   permission: Boolean!
 }
 
+type TenantsDocAccessFields_updatedAt_Validate {
+  permission: Boolean!
+}
+
 type TenantsDocAccessFields_createdAt {
   create: TenantsDocAccessFields_createdAt_Create
   read: TenantsDocAccessFields_createdAt_Read
   update: TenantsDocAccessFields_createdAt_Update
   delete: TenantsDocAccessFields_createdAt_Delete
+  validate: TenantsDocAccessFields_createdAt_Validate
 }
 
 type TenantsDocAccessFields_createdAt_Create {
@@ -1571,11 +2273,16 @@ type TenantsDocAccessFields_createdAt_Delete {
   permission: Boolean!
 }
 
+type TenantsDocAccessFields_createdAt_Validate {
+  permission: Boolean!
+}
+
 type TenantsDocAccessFields_deletedAt {
   create: TenantsDocAccessFields_deletedAt_Create
   read: TenantsDocAccessFields_deletedAt_Read
   update: TenantsDocAccessFields_deletedAt_Update
   delete: TenantsDocAccessFields_deletedAt_Delete
+  validate: TenantsDocAccessFields_deletedAt_Validate
 }
 
 type TenantsDocAccessFields_deletedAt_Create {
@@ -1591,6 +2298,10 @@ type TenantsDocAccessFields_deletedAt_Update {
 }
 
 type TenantsDocAccessFields_deletedAt_Delete {
+  permission: Boolean!
+}
+
+type TenantsDocAccessFields_deletedAt_Validate {
   permission: Boolean!
 }
 
@@ -1612,6 +2323,242 @@ type TenantsUpdateDocAccess {
 type TenantsDeleteDocAccess {
   permission: Boolean!
   where: JSONObject
+}
+
+type TenantsValidateDocAccess {
+  permission: Boolean!
+  where: JSONObject
+}
+
+type TenantsReadVersionsDocAccess {
+  permission: Boolean!
+  where: JSONObject
+}
+
+type TenantVersion {
+  parent(locale: LocaleInputType, fallbackLocale: FallbackLocaleInputType): Tenant
+  version: TenantVersion_Version
+  createdAt: DateTime
+  updatedAt: DateTime
+  id: String
+}
+
+type TenantVersion_Version {
+  name: String
+  description: String
+  domain: String
+  createdBy(locale: LocaleInputType, fallbackLocale: FallbackLocaleInputType): TenantVersion_Version_CreatedBy_Relationship
+  updatedBy(locale: LocaleInputType, fallbackLocale: FallbackLocaleInputType): TenantVersion_Version_UpdatedBy_Relationship
+  updatedAt: DateTime
+  createdAt: DateTime
+  deletedAt: DateTime
+}
+
+type TenantVersion_Version_CreatedBy_Relationship {
+  relationTo: TenantVersion_Version_CreatedBy_RelationTo
+  value: TenantVersion_Version_CreatedBy
+}
+
+enum TenantVersion_Version_CreatedBy_RelationTo {
+  users
+}
+
+union TenantVersion_Version_CreatedBy = User
+
+type TenantVersion_Version_UpdatedBy_Relationship {
+  relationTo: TenantVersion_Version_UpdatedBy_RelationTo
+  value: TenantVersion_Version_UpdatedBy
+}
+
+enum TenantVersion_Version_UpdatedBy_RelationTo {
+  users
+}
+
+union TenantVersion_Version_UpdatedBy = User
+
+type versionsTenants {
+  docs: [TenantVersion!]!
+  hasNextPage: Boolean!
+  hasPrevPage: Boolean!
+  limit: Int!
+  nextPage: Int
+  offset: Int
+  page: Int!
+  pagingCounter: Int!
+  prevPage: Int
+  totalDocs: Int!
+  totalPages: Int!
+}
+
+input versionsTenant_where {
+  parent: versionsTenant_parent_operator
+  version__name: versionsTenant_version__name_operator
+  version__description: versionsTenant_version__description_operator
+  version__domain: versionsTenant_version__domain_operator
+  version__createdBy: versionsTenant_version__createdBy_Relation
+  version__updatedBy: versionsTenant_version__updatedBy_Relation
+  version__updatedAt: versionsTenant_version__updatedAt_operator
+  version__createdAt: versionsTenant_version__createdAt_operator
+  version__deletedAt: versionsTenant_version__deletedAt_operator
+  createdAt: versionsTenant_createdAt_operator
+  updatedAt: versionsTenant_updatedAt_operator
+  id: versionsTenant_id_operator
+  AND: [versionsTenant_where_and]
+  OR: [versionsTenant_where_or]
+}
+
+input versionsTenant_parent_operator {
+  equals: JSON
+  not_equals: JSON
+  in: [JSON]
+  not_in: [JSON]
+  all: [JSON]
+  exists: Boolean
+}
+
+input versionsTenant_version__name_operator {
+  equals: String
+  not_equals: String
+  like: String
+  contains: String
+  in: [String]
+  not_in: [String]
+  all: [String]
+}
+
+input versionsTenant_version__description_operator {
+  equals: String
+  not_equals: String
+  like: String
+  contains: String
+}
+
+input versionsTenant_version__domain_operator {
+  equals: String
+  not_equals: String
+  like: String
+  contains: String
+  in: [String]
+  not_in: [String]
+  all: [String]
+}
+
+input versionsTenant_version__createdBy_Relation {
+  relationTo: versionsTenant_version__createdBy_Relation_RelationTo
+  value: JSON
+}
+
+enum versionsTenant_version__createdBy_Relation_RelationTo {
+  users
+}
+
+input versionsTenant_version__updatedBy_Relation {
+  relationTo: versionsTenant_version__updatedBy_Relation_RelationTo
+  value: JSON
+}
+
+enum versionsTenant_version__updatedBy_Relation_RelationTo {
+  users
+}
+
+input versionsTenant_version__updatedAt_operator {
+  equals: DateTime
+  not_equals: DateTime
+  greater_than_equal: DateTime
+  greater_than: DateTime
+  less_than_equal: DateTime
+  less_than: DateTime
+  like: DateTime
+  exists: Boolean
+}
+
+input versionsTenant_version__createdAt_operator {
+  equals: DateTime
+  not_equals: DateTime
+  greater_than_equal: DateTime
+  greater_than: DateTime
+  less_than_equal: DateTime
+  less_than: DateTime
+  like: DateTime
+  exists: Boolean
+}
+
+input versionsTenant_version__deletedAt_operator {
+  equals: DateTime
+  not_equals: DateTime
+  greater_than_equal: DateTime
+  greater_than: DateTime
+  less_than_equal: DateTime
+  less_than: DateTime
+  like: DateTime
+  exists: Boolean
+}
+
+input versionsTenant_createdAt_operator {
+  equals: DateTime
+  not_equals: DateTime
+  greater_than_equal: DateTime
+  greater_than: DateTime
+  less_than_equal: DateTime
+  less_than: DateTime
+  like: DateTime
+  exists: Boolean
+}
+
+input versionsTenant_updatedAt_operator {
+  equals: DateTime
+  not_equals: DateTime
+  greater_than_equal: DateTime
+  greater_than: DateTime
+  less_than_equal: DateTime
+  less_than: DateTime
+  like: DateTime
+  exists: Boolean
+}
+
+input versionsTenant_id_operator {
+  equals: String
+  not_equals: String
+  like: String
+  contains: String
+  in: [String]
+  not_in: [String]
+  all: [String]
+  exists: Boolean
+}
+
+input versionsTenant_where_and {
+  parent: versionsTenant_parent_operator
+  version__name: versionsTenant_version__name_operator
+  version__description: versionsTenant_version__description_operator
+  version__domain: versionsTenant_version__domain_operator
+  version__createdBy: versionsTenant_version__createdBy_Relation
+  version__updatedBy: versionsTenant_version__updatedBy_Relation
+  version__updatedAt: versionsTenant_version__updatedAt_operator
+  version__createdAt: versionsTenant_version__createdAt_operator
+  version__deletedAt: versionsTenant_version__deletedAt_operator
+  createdAt: versionsTenant_createdAt_operator
+  updatedAt: versionsTenant_updatedAt_operator
+  id: versionsTenant_id_operator
+  AND: [versionsTenant_where_and]
+  OR: [versionsTenant_where_or]
+}
+
+input versionsTenant_where_or {
+  parent: versionsTenant_parent_operator
+  version__name: versionsTenant_version__name_operator
+  version__description: versionsTenant_version__description_operator
+  version__domain: versionsTenant_version__domain_operator
+  version__createdBy: versionsTenant_version__createdBy_Relation
+  version__updatedBy: versionsTenant_version__updatedBy_Relation
+  version__updatedAt: versionsTenant_version__updatedAt_operator
+  version__createdAt: versionsTenant_version__createdAt_operator
+  version__deletedAt: versionsTenant_version__deletedAt_operator
+  createdAt: versionsTenant_createdAt_operator
+  updatedAt: versionsTenant_updatedAt_operator
+  id: versionsTenant_id_operator
+  AND: [versionsTenant_where_and]
+  OR: [versionsTenant_where_or]
 }
 
 type PayloadKv {
@@ -1698,6 +2645,7 @@ type payload_kvDocAccess {
   read: PayloadKvReadDocAccess
   update: PayloadKvUpdateDocAccess
   delete: PayloadKvDeleteDocAccess
+  validate: PayloadKvValidateDocAccess
 }
 
 type PayloadKvDocAccessFields {
@@ -1710,6 +2658,7 @@ type PayloadKvDocAccessFields_key {
   read: PayloadKvDocAccessFields_key_Read
   update: PayloadKvDocAccessFields_key_Update
   delete: PayloadKvDocAccessFields_key_Delete
+  validate: PayloadKvDocAccessFields_key_Validate
 }
 
 type PayloadKvDocAccessFields_key_Create {
@@ -1728,11 +2677,16 @@ type PayloadKvDocAccessFields_key_Delete {
   permission: Boolean!
 }
 
+type PayloadKvDocAccessFields_key_Validate {
+  permission: Boolean!
+}
+
 type PayloadKvDocAccessFields_data {
   create: PayloadKvDocAccessFields_data_Create
   read: PayloadKvDocAccessFields_data_Read
   update: PayloadKvDocAccessFields_data_Update
   delete: PayloadKvDocAccessFields_data_Delete
+  validate: PayloadKvDocAccessFields_data_Validate
 }
 
 type PayloadKvDocAccessFields_data_Create {
@@ -1748,6 +2702,10 @@ type PayloadKvDocAccessFields_data_Update {
 }
 
 type PayloadKvDocAccessFields_data_Delete {
+  permission: Boolean!
+}
+
+type PayloadKvDocAccessFields_data_Validate {
   permission: Boolean!
 }
 
@@ -1771,11 +2729,16 @@ type PayloadKvDeleteDocAccess {
   where: JSONObject
 }
 
+type PayloadKvValidateDocAccess {
+  permission: Boolean!
+  where: JSONObject
+}
+
 type PayloadLockedDocument {
   id: String!
   document(locale: LocaleInputType, fallbackLocale: FallbackLocaleInputType): PayloadLockedDocument_Document_Relationship
   globalSlug: String
-  user(locale: LocaleInputType, fallbackLocale: FallbackLocaleInputType): PayloadLockedDocument_User_Relationship!
+  user(locale: LocaleInputType, fallbackLocale: FallbackLocaleInputType): PayloadLockedDocument_User_Relationship
   updatedAt: DateTime
   createdAt: DateTime
 }
@@ -1923,6 +2886,7 @@ type payload_locked_documentsDocAccess {
   read: PayloadLockedDocumentsReadDocAccess
   update: PayloadLockedDocumentsUpdateDocAccess
   delete: PayloadLockedDocumentsDeleteDocAccess
+  validate: PayloadLockedDocumentsValidateDocAccess
 }
 
 type PayloadLockedDocumentsDocAccessFields {
@@ -1938,6 +2902,7 @@ type PayloadLockedDocumentsDocAccessFields_document {
   read: PayloadLockedDocumentsDocAccessFields_document_Read
   update: PayloadLockedDocumentsDocAccessFields_document_Update
   delete: PayloadLockedDocumentsDocAccessFields_document_Delete
+  validate: PayloadLockedDocumentsDocAccessFields_document_Validate
 }
 
 type PayloadLockedDocumentsDocAccessFields_document_Create {
@@ -1956,11 +2921,16 @@ type PayloadLockedDocumentsDocAccessFields_document_Delete {
   permission: Boolean!
 }
 
+type PayloadLockedDocumentsDocAccessFields_document_Validate {
+  permission: Boolean!
+}
+
 type PayloadLockedDocumentsDocAccessFields_globalSlug {
   create: PayloadLockedDocumentsDocAccessFields_globalSlug_Create
   read: PayloadLockedDocumentsDocAccessFields_globalSlug_Read
   update: PayloadLockedDocumentsDocAccessFields_globalSlug_Update
   delete: PayloadLockedDocumentsDocAccessFields_globalSlug_Delete
+  validate: PayloadLockedDocumentsDocAccessFields_globalSlug_Validate
 }
 
 type PayloadLockedDocumentsDocAccessFields_globalSlug_Create {
@@ -1979,11 +2949,16 @@ type PayloadLockedDocumentsDocAccessFields_globalSlug_Delete {
   permission: Boolean!
 }
 
+type PayloadLockedDocumentsDocAccessFields_globalSlug_Validate {
+  permission: Boolean!
+}
+
 type PayloadLockedDocumentsDocAccessFields_user {
   create: PayloadLockedDocumentsDocAccessFields_user_Create
   read: PayloadLockedDocumentsDocAccessFields_user_Read
   update: PayloadLockedDocumentsDocAccessFields_user_Update
   delete: PayloadLockedDocumentsDocAccessFields_user_Delete
+  validate: PayloadLockedDocumentsDocAccessFields_user_Validate
 }
 
 type PayloadLockedDocumentsDocAccessFields_user_Create {
@@ -2002,11 +2977,16 @@ type PayloadLockedDocumentsDocAccessFields_user_Delete {
   permission: Boolean!
 }
 
+type PayloadLockedDocumentsDocAccessFields_user_Validate {
+  permission: Boolean!
+}
+
 type PayloadLockedDocumentsDocAccessFields_updatedAt {
   create: PayloadLockedDocumentsDocAccessFields_updatedAt_Create
   read: PayloadLockedDocumentsDocAccessFields_updatedAt_Read
   update: PayloadLockedDocumentsDocAccessFields_updatedAt_Update
   delete: PayloadLockedDocumentsDocAccessFields_updatedAt_Delete
+  validate: PayloadLockedDocumentsDocAccessFields_updatedAt_Validate
 }
 
 type PayloadLockedDocumentsDocAccessFields_updatedAt_Create {
@@ -2025,11 +3005,16 @@ type PayloadLockedDocumentsDocAccessFields_updatedAt_Delete {
   permission: Boolean!
 }
 
+type PayloadLockedDocumentsDocAccessFields_updatedAt_Validate {
+  permission: Boolean!
+}
+
 type PayloadLockedDocumentsDocAccessFields_createdAt {
   create: PayloadLockedDocumentsDocAccessFields_createdAt_Create
   read: PayloadLockedDocumentsDocAccessFields_createdAt_Read
   update: PayloadLockedDocumentsDocAccessFields_createdAt_Update
   delete: PayloadLockedDocumentsDocAccessFields_createdAt_Delete
+  validate: PayloadLockedDocumentsDocAccessFields_createdAt_Validate
 }
 
 type PayloadLockedDocumentsDocAccessFields_createdAt_Create {
@@ -2045,6 +3030,10 @@ type PayloadLockedDocumentsDocAccessFields_createdAt_Update {
 }
 
 type PayloadLockedDocumentsDocAccessFields_createdAt_Delete {
+  permission: Boolean!
+}
+
+type PayloadLockedDocumentsDocAccessFields_createdAt_Validate {
   permission: Boolean!
 }
 
@@ -2068,9 +3057,14 @@ type PayloadLockedDocumentsDeleteDocAccess {
   where: JSONObject
 }
 
+type PayloadLockedDocumentsValidateDocAccess {
+  permission: Boolean!
+  where: JSONObject
+}
+
 type PayloadPreference {
   id: String!
-  user(locale: LocaleInputType, fallbackLocale: FallbackLocaleInputType): PayloadPreference_User_Relationship!
+  user(locale: LocaleInputType, fallbackLocale: FallbackLocaleInputType): PayloadPreference_User_Relationship
   key: String
   value: JSON
   updatedAt: DateTime
@@ -2208,6 +3202,7 @@ type payload_preferencesDocAccess {
   read: PayloadPreferencesReadDocAccess
   update: PayloadPreferencesUpdateDocAccess
   delete: PayloadPreferencesDeleteDocAccess
+  validate: PayloadPreferencesValidateDocAccess
 }
 
 type PayloadPreferencesDocAccessFields {
@@ -2223,6 +3218,7 @@ type PayloadPreferencesDocAccessFields_user {
   read: PayloadPreferencesDocAccessFields_user_Read
   update: PayloadPreferencesDocAccessFields_user_Update
   delete: PayloadPreferencesDocAccessFields_user_Delete
+  validate: PayloadPreferencesDocAccessFields_user_Validate
 }
 
 type PayloadPreferencesDocAccessFields_user_Create {
@@ -2241,11 +3237,16 @@ type PayloadPreferencesDocAccessFields_user_Delete {
   permission: Boolean!
 }
 
+type PayloadPreferencesDocAccessFields_user_Validate {
+  permission: Boolean!
+}
+
 type PayloadPreferencesDocAccessFields_key {
   create: PayloadPreferencesDocAccessFields_key_Create
   read: PayloadPreferencesDocAccessFields_key_Read
   update: PayloadPreferencesDocAccessFields_key_Update
   delete: PayloadPreferencesDocAccessFields_key_Delete
+  validate: PayloadPreferencesDocAccessFields_key_Validate
 }
 
 type PayloadPreferencesDocAccessFields_key_Create {
@@ -2264,11 +3265,16 @@ type PayloadPreferencesDocAccessFields_key_Delete {
   permission: Boolean!
 }
 
+type PayloadPreferencesDocAccessFields_key_Validate {
+  permission: Boolean!
+}
+
 type PayloadPreferencesDocAccessFields_value {
   create: PayloadPreferencesDocAccessFields_value_Create
   read: PayloadPreferencesDocAccessFields_value_Read
   update: PayloadPreferencesDocAccessFields_value_Update
   delete: PayloadPreferencesDocAccessFields_value_Delete
+  validate: PayloadPreferencesDocAccessFields_value_Validate
 }
 
 type PayloadPreferencesDocAccessFields_value_Create {
@@ -2287,11 +3293,16 @@ type PayloadPreferencesDocAccessFields_value_Delete {
   permission: Boolean!
 }
 
+type PayloadPreferencesDocAccessFields_value_Validate {
+  permission: Boolean!
+}
+
 type PayloadPreferencesDocAccessFields_updatedAt {
   create: PayloadPreferencesDocAccessFields_updatedAt_Create
   read: PayloadPreferencesDocAccessFields_updatedAt_Read
   update: PayloadPreferencesDocAccessFields_updatedAt_Update
   delete: PayloadPreferencesDocAccessFields_updatedAt_Delete
+  validate: PayloadPreferencesDocAccessFields_updatedAt_Validate
 }
 
 type PayloadPreferencesDocAccessFields_updatedAt_Create {
@@ -2310,11 +3321,16 @@ type PayloadPreferencesDocAccessFields_updatedAt_Delete {
   permission: Boolean!
 }
 
+type PayloadPreferencesDocAccessFields_updatedAt_Validate {
+  permission: Boolean!
+}
+
 type PayloadPreferencesDocAccessFields_createdAt {
   create: PayloadPreferencesDocAccessFields_createdAt_Create
   read: PayloadPreferencesDocAccessFields_createdAt_Read
   update: PayloadPreferencesDocAccessFields_createdAt_Update
   delete: PayloadPreferencesDocAccessFields_createdAt_Delete
+  validate: PayloadPreferencesDocAccessFields_createdAt_Validate
 }
 
 type PayloadPreferencesDocAccessFields_createdAt_Create {
@@ -2330,6 +3346,10 @@ type PayloadPreferencesDocAccessFields_createdAt_Update {
 }
 
 type PayloadPreferencesDocAccessFields_createdAt_Delete {
+  permission: Boolean!
+}
+
+type PayloadPreferencesDocAccessFields_createdAt_Validate {
   permission: Boolean!
 }
 
@@ -2353,6 +3373,542 @@ type PayloadPreferencesDeleteDocAccess {
   where: JSONObject
 }
 
+type PayloadPreferencesValidateDocAccess {
+  permission: Boolean!
+  where: JSONObject
+}
+
+type PayloadLlmInstruction {
+  id: String
+  entitySlug: String!
+  title: String
+  entityType: PayloadLlmInstruction_entityType!
+  additionalInstructions(depth: Int): JSON
+  systemInstructions(depth: Int): JSON
+  createdBy(locale: LocaleInputType, fallbackLocale: FallbackLocaleInputType): PayloadLlmInstruction_CreatedBy_Relationship
+  updatedBy(locale: LocaleInputType, fallbackLocale: FallbackLocaleInputType): PayloadLlmInstruction_UpdatedBy_Relationship
+  updatedAt: DateTime
+  createdAt: DateTime
+}
+
+enum PayloadLlmInstruction_entityType {
+  collection
+  global
+}
+
+type PayloadLlmInstruction_CreatedBy_Relationship {
+  relationTo: PayloadLlmInstruction_CreatedBy_RelationTo
+  value: PayloadLlmInstruction_CreatedBy
+}
+
+enum PayloadLlmInstruction_CreatedBy_RelationTo {
+  users
+}
+
+union PayloadLlmInstruction_CreatedBy = User
+
+type PayloadLlmInstruction_UpdatedBy_Relationship {
+  relationTo: PayloadLlmInstruction_UpdatedBy_RelationTo
+  value: PayloadLlmInstruction_UpdatedBy
+}
+
+enum PayloadLlmInstruction_UpdatedBy_RelationTo {
+  users
+}
+
+union PayloadLlmInstruction_UpdatedBy = User
+
+type PayloadLlmInstructions {
+  docs: [PayloadLlmInstruction!]!
+  hasNextPage: Boolean!
+  hasPrevPage: Boolean!
+  limit: Int!
+  nextPage: Int
+  offset: Int
+  page: Int!
+  pagingCounter: Int!
+  prevPage: Int
+  totalDocs: Int!
+  totalPages: Int!
+}
+
+input PayloadLlmInstruction_where {
+  id: PayloadLlmInstruction_id_operator
+  entitySlug: PayloadLlmInstruction_entitySlug_operator
+  title: PayloadLlmInstruction_title_operator
+  entityType: PayloadLlmInstruction_entityType_operator
+  additionalInstructions: PayloadLlmInstruction_additionalInstructions_operator
+  systemInstructions: PayloadLlmInstruction_systemInstructions_operator
+  createdBy: PayloadLlmInstruction_createdBy_Relation
+  updatedBy: PayloadLlmInstruction_updatedBy_Relation
+  updatedAt: PayloadLlmInstruction_updatedAt_operator
+  createdAt: PayloadLlmInstruction_createdAt_operator
+  AND: [PayloadLlmInstruction_where_and]
+  OR: [PayloadLlmInstruction_where_or]
+}
+
+input PayloadLlmInstruction_id_operator {
+  equals: String
+  not_equals: String
+  like: String
+  contains: String
+  in: [String]
+  not_in: [String]
+  all: [String]
+  exists: Boolean
+}
+
+input PayloadLlmInstruction_entitySlug_operator {
+  equals: String
+  not_equals: String
+  like: String
+  contains: String
+  in: [String]
+  not_in: [String]
+  all: [String]
+}
+
+input PayloadLlmInstruction_title_operator {
+  equals: String
+  not_equals: String
+  like: String
+  contains: String
+  in: [String]
+  not_in: [String]
+  all: [String]
+  exists: Boolean
+}
+
+input PayloadLlmInstruction_entityType_operator {
+  equals: PayloadLlmInstruction_entityType_Input
+  not_equals: PayloadLlmInstruction_entityType_Input
+  in: [PayloadLlmInstruction_entityType_Input]
+  not_in: [PayloadLlmInstruction_entityType_Input]
+  all: [PayloadLlmInstruction_entityType_Input]
+}
+
+enum PayloadLlmInstruction_entityType_Input {
+  collection
+  global
+}
+
+input PayloadLlmInstruction_additionalInstructions_operator {
+  equals: JSON
+  not_equals: JSON
+  like: JSON
+  contains: JSON
+  exists: Boolean
+}
+
+input PayloadLlmInstruction_systemInstructions_operator {
+  equals: JSON
+  not_equals: JSON
+  like: JSON
+  contains: JSON
+  exists: Boolean
+}
+
+input PayloadLlmInstruction_createdBy_Relation {
+  relationTo: PayloadLlmInstruction_createdBy_Relation_RelationTo
+  value: JSON
+}
+
+enum PayloadLlmInstruction_createdBy_Relation_RelationTo {
+  users
+}
+
+input PayloadLlmInstruction_updatedBy_Relation {
+  relationTo: PayloadLlmInstruction_updatedBy_Relation_RelationTo
+  value: JSON
+}
+
+enum PayloadLlmInstruction_updatedBy_Relation_RelationTo {
+  users
+}
+
+input PayloadLlmInstruction_updatedAt_operator {
+  equals: DateTime
+  not_equals: DateTime
+  greater_than_equal: DateTime
+  greater_than: DateTime
+  less_than_equal: DateTime
+  less_than: DateTime
+  like: DateTime
+  exists: Boolean
+}
+
+input PayloadLlmInstruction_createdAt_operator {
+  equals: DateTime
+  not_equals: DateTime
+  greater_than_equal: DateTime
+  greater_than: DateTime
+  less_than_equal: DateTime
+  less_than: DateTime
+  like: DateTime
+  exists: Boolean
+}
+
+input PayloadLlmInstruction_where_and {
+  id: PayloadLlmInstruction_id_operator
+  entitySlug: PayloadLlmInstruction_entitySlug_operator
+  title: PayloadLlmInstruction_title_operator
+  entityType: PayloadLlmInstruction_entityType_operator
+  additionalInstructions: PayloadLlmInstruction_additionalInstructions_operator
+  systemInstructions: PayloadLlmInstruction_systemInstructions_operator
+  createdBy: PayloadLlmInstruction_createdBy_Relation
+  updatedBy: PayloadLlmInstruction_updatedBy_Relation
+  updatedAt: PayloadLlmInstruction_updatedAt_operator
+  createdAt: PayloadLlmInstruction_createdAt_operator
+  AND: [PayloadLlmInstruction_where_and]
+  OR: [PayloadLlmInstruction_where_or]
+}
+
+input PayloadLlmInstruction_where_or {
+  id: PayloadLlmInstruction_id_operator
+  entitySlug: PayloadLlmInstruction_entitySlug_operator
+  title: PayloadLlmInstruction_title_operator
+  entityType: PayloadLlmInstruction_entityType_operator
+  additionalInstructions: PayloadLlmInstruction_additionalInstructions_operator
+  systemInstructions: PayloadLlmInstruction_systemInstructions_operator
+  createdBy: PayloadLlmInstruction_createdBy_Relation
+  updatedBy: PayloadLlmInstruction_updatedBy_Relation
+  updatedAt: PayloadLlmInstruction_updatedAt_operator
+  createdAt: PayloadLlmInstruction_createdAt_operator
+  AND: [PayloadLlmInstruction_where_and]
+  OR: [PayloadLlmInstruction_where_or]
+}
+
+type countPayloadLlmInstructions {
+  totalDocs: Int
+}
+
+type payload_llm_instructionsDocAccess {
+  fields: PayloadLlmInstructionsDocAccessFields
+  create: PayloadLlmInstructionsCreateDocAccess
+  read: PayloadLlmInstructionsReadDocAccess
+  update: PayloadLlmInstructionsUpdateDocAccess
+  delete: PayloadLlmInstructionsDeleteDocAccess
+  validate: PayloadLlmInstructionsValidateDocAccess
+}
+
+type PayloadLlmInstructionsDocAccessFields {
+  id: PayloadLlmInstructionsDocAccessFields_id
+  entitySlug: PayloadLlmInstructionsDocAccessFields_entitySlug
+  title: PayloadLlmInstructionsDocAccessFields_title
+  entityType: PayloadLlmInstructionsDocAccessFields_entityType
+  additionalInstructions: PayloadLlmInstructionsDocAccessFields_additionalInstructions
+  systemInstructions: PayloadLlmInstructionsDocAccessFields_systemInstructions
+  createdBy: PayloadLlmInstructionsDocAccessFields_createdBy
+  updatedBy: PayloadLlmInstructionsDocAccessFields_updatedBy
+  updatedAt: PayloadLlmInstructionsDocAccessFields_updatedAt
+  createdAt: PayloadLlmInstructionsDocAccessFields_createdAt
+}
+
+type PayloadLlmInstructionsDocAccessFields_id {
+  create: PayloadLlmInstructionsDocAccessFields_id_Create
+  read: PayloadLlmInstructionsDocAccessFields_id_Read
+  update: PayloadLlmInstructionsDocAccessFields_id_Update
+  delete: PayloadLlmInstructionsDocAccessFields_id_Delete
+  validate: PayloadLlmInstructionsDocAccessFields_id_Validate
+}
+
+type PayloadLlmInstructionsDocAccessFields_id_Create {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_id_Read {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_id_Update {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_id_Delete {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_id_Validate {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_entitySlug {
+  create: PayloadLlmInstructionsDocAccessFields_entitySlug_Create
+  read: PayloadLlmInstructionsDocAccessFields_entitySlug_Read
+  update: PayloadLlmInstructionsDocAccessFields_entitySlug_Update
+  delete: PayloadLlmInstructionsDocAccessFields_entitySlug_Delete
+  validate: PayloadLlmInstructionsDocAccessFields_entitySlug_Validate
+}
+
+type PayloadLlmInstructionsDocAccessFields_entitySlug_Create {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_entitySlug_Read {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_entitySlug_Update {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_entitySlug_Delete {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_entitySlug_Validate {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_title {
+  create: PayloadLlmInstructionsDocAccessFields_title_Create
+  read: PayloadLlmInstructionsDocAccessFields_title_Read
+  update: PayloadLlmInstructionsDocAccessFields_title_Update
+  delete: PayloadLlmInstructionsDocAccessFields_title_Delete
+  validate: PayloadLlmInstructionsDocAccessFields_title_Validate
+}
+
+type PayloadLlmInstructionsDocAccessFields_title_Create {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_title_Read {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_title_Update {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_title_Delete {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_title_Validate {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_entityType {
+  create: PayloadLlmInstructionsDocAccessFields_entityType_Create
+  read: PayloadLlmInstructionsDocAccessFields_entityType_Read
+  update: PayloadLlmInstructionsDocAccessFields_entityType_Update
+  delete: PayloadLlmInstructionsDocAccessFields_entityType_Delete
+  validate: PayloadLlmInstructionsDocAccessFields_entityType_Validate
+}
+
+type PayloadLlmInstructionsDocAccessFields_entityType_Create {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_entityType_Read {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_entityType_Update {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_entityType_Delete {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_entityType_Validate {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_additionalInstructions {
+  create: PayloadLlmInstructionsDocAccessFields_additionalInstructions_Create
+  read: PayloadLlmInstructionsDocAccessFields_additionalInstructions_Read
+  update: PayloadLlmInstructionsDocAccessFields_additionalInstructions_Update
+  delete: PayloadLlmInstructionsDocAccessFields_additionalInstructions_Delete
+  validate: PayloadLlmInstructionsDocAccessFields_additionalInstructions_Validate
+}
+
+type PayloadLlmInstructionsDocAccessFields_additionalInstructions_Create {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_additionalInstructions_Read {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_additionalInstructions_Update {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_additionalInstructions_Delete {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_additionalInstructions_Validate {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_systemInstructions {
+  create: PayloadLlmInstructionsDocAccessFields_systemInstructions_Create
+  read: PayloadLlmInstructionsDocAccessFields_systemInstructions_Read
+  update: PayloadLlmInstructionsDocAccessFields_systemInstructions_Update
+  delete: PayloadLlmInstructionsDocAccessFields_systemInstructions_Delete
+  validate: PayloadLlmInstructionsDocAccessFields_systemInstructions_Validate
+}
+
+type PayloadLlmInstructionsDocAccessFields_systemInstructions_Create {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_systemInstructions_Read {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_systemInstructions_Update {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_systemInstructions_Delete {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_systemInstructions_Validate {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_createdBy {
+  create: PayloadLlmInstructionsDocAccessFields_createdBy_Create
+  read: PayloadLlmInstructionsDocAccessFields_createdBy_Read
+  update: PayloadLlmInstructionsDocAccessFields_createdBy_Update
+  delete: PayloadLlmInstructionsDocAccessFields_createdBy_Delete
+  validate: PayloadLlmInstructionsDocAccessFields_createdBy_Validate
+}
+
+type PayloadLlmInstructionsDocAccessFields_createdBy_Create {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_createdBy_Read {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_createdBy_Update {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_createdBy_Delete {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_createdBy_Validate {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_updatedBy {
+  create: PayloadLlmInstructionsDocAccessFields_updatedBy_Create
+  read: PayloadLlmInstructionsDocAccessFields_updatedBy_Read
+  update: PayloadLlmInstructionsDocAccessFields_updatedBy_Update
+  delete: PayloadLlmInstructionsDocAccessFields_updatedBy_Delete
+  validate: PayloadLlmInstructionsDocAccessFields_updatedBy_Validate
+}
+
+type PayloadLlmInstructionsDocAccessFields_updatedBy_Create {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_updatedBy_Read {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_updatedBy_Update {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_updatedBy_Delete {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_updatedBy_Validate {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_updatedAt {
+  create: PayloadLlmInstructionsDocAccessFields_updatedAt_Create
+  read: PayloadLlmInstructionsDocAccessFields_updatedAt_Read
+  update: PayloadLlmInstructionsDocAccessFields_updatedAt_Update
+  delete: PayloadLlmInstructionsDocAccessFields_updatedAt_Delete
+  validate: PayloadLlmInstructionsDocAccessFields_updatedAt_Validate
+}
+
+type PayloadLlmInstructionsDocAccessFields_updatedAt_Create {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_updatedAt_Read {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_updatedAt_Update {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_updatedAt_Delete {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_updatedAt_Validate {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_createdAt {
+  create: PayloadLlmInstructionsDocAccessFields_createdAt_Create
+  read: PayloadLlmInstructionsDocAccessFields_createdAt_Read
+  update: PayloadLlmInstructionsDocAccessFields_createdAt_Update
+  delete: PayloadLlmInstructionsDocAccessFields_createdAt_Delete
+  validate: PayloadLlmInstructionsDocAccessFields_createdAt_Validate
+}
+
+type PayloadLlmInstructionsDocAccessFields_createdAt_Create {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_createdAt_Read {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_createdAt_Update {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_createdAt_Delete {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsDocAccessFields_createdAt_Validate {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsCreateDocAccess {
+  permission: Boolean!
+  where: JSONObject
+}
+
+type PayloadLlmInstructionsReadDocAccess {
+  permission: Boolean!
+  where: JSONObject
+}
+
+type PayloadLlmInstructionsUpdateDocAccess {
+  permission: Boolean!
+  where: JSONObject
+}
+
+type PayloadLlmInstructionsDeleteDocAccess {
+  permission: Boolean!
+  where: JSONObject
+}
+
+type PayloadLlmInstructionsValidateDocAccess {
+  permission: Boolean!
+  where: JSONObject
+}
+
 type Access {
   canAccessAdmin: Boolean!
   users: usersAccess
@@ -2360,6 +3916,7 @@ type Access {
   payload_kv: payload_kvAccess
   payload_locked_documents: payload_locked_documentsAccess
   payload_preferences: payload_preferencesAccess
+  payload_llm_instructions: payload_llm_instructionsAccess
 }
 
 type usersAccess {
@@ -2368,6 +3925,7 @@ type usersAccess {
   read: UsersReadAccess
   update: UsersUpdateAccess
   delete: UsersDeleteAccess
+  validate: UsersValidateAccess
   unlock: UsersUnlockAccess
   readVersions: UsersReadVersionsAccess
 }
@@ -2378,11 +3936,13 @@ type UsersFields {
   fullName: UsersFields_fullName
   roles: UsersFields_roles
   tenants: UsersFields_tenants
+  createdBy: UsersFields_createdBy
+  updatedBy: UsersFields_updatedBy
   updatedAt: UsersFields_updatedAt
   createdAt: UsersFields_createdAt
   deletedAt: UsersFields_deletedAt
-  enableAPIKey: UsersFields_enableAPIKey
   apiKey: UsersFields_apiKey
+  apiKeyLast4: UsersFields_apiKeyLast4
   email: UsersFields_email
   sessions: UsersFields_sessions
 }
@@ -2392,6 +3952,7 @@ type UsersFields_firstName {
   read: UsersFields_firstName_Read
   update: UsersFields_firstName_Update
   delete: UsersFields_firstName_Delete
+  validate: UsersFields_firstName_Validate
 }
 
 type UsersFields_firstName_Create {
@@ -2410,11 +3971,16 @@ type UsersFields_firstName_Delete {
   permission: Boolean!
 }
 
+type UsersFields_firstName_Validate {
+  permission: Boolean!
+}
+
 type UsersFields_lastName {
   create: UsersFields_lastName_Create
   read: UsersFields_lastName_Read
   update: UsersFields_lastName_Update
   delete: UsersFields_lastName_Delete
+  validate: UsersFields_lastName_Validate
 }
 
 type UsersFields_lastName_Create {
@@ -2433,11 +3999,16 @@ type UsersFields_lastName_Delete {
   permission: Boolean!
 }
 
+type UsersFields_lastName_Validate {
+  permission: Boolean!
+}
+
 type UsersFields_fullName {
   create: UsersFields_fullName_Create
   read: UsersFields_fullName_Read
   update: UsersFields_fullName_Update
   delete: UsersFields_fullName_Delete
+  validate: UsersFields_fullName_Validate
 }
 
 type UsersFields_fullName_Create {
@@ -2456,11 +4027,16 @@ type UsersFields_fullName_Delete {
   permission: Boolean!
 }
 
+type UsersFields_fullName_Validate {
+  permission: Boolean!
+}
+
 type UsersFields_roles {
   create: UsersFields_roles_Create
   read: UsersFields_roles_Read
   update: UsersFields_roles_Update
   delete: UsersFields_roles_Delete
+  validate: UsersFields_roles_Validate
 }
 
 type UsersFields_roles_Create {
@@ -2479,11 +4055,16 @@ type UsersFields_roles_Delete {
   permission: Boolean!
 }
 
+type UsersFields_roles_Validate {
+  permission: Boolean!
+}
+
 type UsersFields_tenants {
   create: UsersFields_tenants_Create
   read: UsersFields_tenants_Read
   update: UsersFields_tenants_Update
   delete: UsersFields_tenants_Delete
+  validate: UsersFields_tenants_Validate
   fields: UsersFields_tenants_Fields
 }
 
@@ -2503,6 +4084,10 @@ type UsersFields_tenants_Delete {
   permission: Boolean!
 }
 
+type UsersFields_tenants_Validate {
+  permission: Boolean!
+}
+
 type UsersFields_tenants_Fields {
   tenant: UsersFields_tenants_tenant
   roles: UsersFields_tenants_roles
@@ -2514,6 +4099,7 @@ type UsersFields_tenants_tenant {
   read: UsersFields_tenants_tenant_Read
   update: UsersFields_tenants_tenant_Update
   delete: UsersFields_tenants_tenant_Delete
+  validate: UsersFields_tenants_tenant_Validate
 }
 
 type UsersFields_tenants_tenant_Create {
@@ -2532,11 +4118,16 @@ type UsersFields_tenants_tenant_Delete {
   permission: Boolean!
 }
 
+type UsersFields_tenants_tenant_Validate {
+  permission: Boolean!
+}
+
 type UsersFields_tenants_roles {
   create: UsersFields_tenants_roles_Create
   read: UsersFields_tenants_roles_Read
   update: UsersFields_tenants_roles_Update
   delete: UsersFields_tenants_roles_Delete
+  validate: UsersFields_tenants_roles_Validate
 }
 
 type UsersFields_tenants_roles_Create {
@@ -2555,11 +4146,16 @@ type UsersFields_tenants_roles_Delete {
   permission: Boolean!
 }
 
+type UsersFields_tenants_roles_Validate {
+  permission: Boolean!
+}
+
 type UsersFields_tenants_id {
   create: UsersFields_tenants_id_Create
   read: UsersFields_tenants_id_Read
   update: UsersFields_tenants_id_Update
   delete: UsersFields_tenants_id_Delete
+  validate: UsersFields_tenants_id_Validate
 }
 
 type UsersFields_tenants_id_Create {
@@ -2578,11 +4174,72 @@ type UsersFields_tenants_id_Delete {
   permission: Boolean!
 }
 
+type UsersFields_tenants_id_Validate {
+  permission: Boolean!
+}
+
+type UsersFields_createdBy {
+  create: UsersFields_createdBy_Create
+  read: UsersFields_createdBy_Read
+  update: UsersFields_createdBy_Update
+  delete: UsersFields_createdBy_Delete
+  validate: UsersFields_createdBy_Validate
+}
+
+type UsersFields_createdBy_Create {
+  permission: Boolean!
+}
+
+type UsersFields_createdBy_Read {
+  permission: Boolean!
+}
+
+type UsersFields_createdBy_Update {
+  permission: Boolean!
+}
+
+type UsersFields_createdBy_Delete {
+  permission: Boolean!
+}
+
+type UsersFields_createdBy_Validate {
+  permission: Boolean!
+}
+
+type UsersFields_updatedBy {
+  create: UsersFields_updatedBy_Create
+  read: UsersFields_updatedBy_Read
+  update: UsersFields_updatedBy_Update
+  delete: UsersFields_updatedBy_Delete
+  validate: UsersFields_updatedBy_Validate
+}
+
+type UsersFields_updatedBy_Create {
+  permission: Boolean!
+}
+
+type UsersFields_updatedBy_Read {
+  permission: Boolean!
+}
+
+type UsersFields_updatedBy_Update {
+  permission: Boolean!
+}
+
+type UsersFields_updatedBy_Delete {
+  permission: Boolean!
+}
+
+type UsersFields_updatedBy_Validate {
+  permission: Boolean!
+}
+
 type UsersFields_updatedAt {
   create: UsersFields_updatedAt_Create
   read: UsersFields_updatedAt_Read
   update: UsersFields_updatedAt_Update
   delete: UsersFields_updatedAt_Delete
+  validate: UsersFields_updatedAt_Validate
 }
 
 type UsersFields_updatedAt_Create {
@@ -2601,11 +4258,16 @@ type UsersFields_updatedAt_Delete {
   permission: Boolean!
 }
 
+type UsersFields_updatedAt_Validate {
+  permission: Boolean!
+}
+
 type UsersFields_createdAt {
   create: UsersFields_createdAt_Create
   read: UsersFields_createdAt_Read
   update: UsersFields_createdAt_Update
   delete: UsersFields_createdAt_Delete
+  validate: UsersFields_createdAt_Validate
 }
 
 type UsersFields_createdAt_Create {
@@ -2624,11 +4286,16 @@ type UsersFields_createdAt_Delete {
   permission: Boolean!
 }
 
+type UsersFields_createdAt_Validate {
+  permission: Boolean!
+}
+
 type UsersFields_deletedAt {
   create: UsersFields_deletedAt_Create
   read: UsersFields_deletedAt_Read
   update: UsersFields_deletedAt_Update
   delete: UsersFields_deletedAt_Delete
+  validate: UsersFields_deletedAt_Validate
 }
 
 type UsersFields_deletedAt_Create {
@@ -2647,26 +4314,7 @@ type UsersFields_deletedAt_Delete {
   permission: Boolean!
 }
 
-type UsersFields_enableAPIKey {
-  create: UsersFields_enableAPIKey_Create
-  read: UsersFields_enableAPIKey_Read
-  update: UsersFields_enableAPIKey_Update
-  delete: UsersFields_enableAPIKey_Delete
-}
-
-type UsersFields_enableAPIKey_Create {
-  permission: Boolean!
-}
-
-type UsersFields_enableAPIKey_Read {
-  permission: Boolean!
-}
-
-type UsersFields_enableAPIKey_Update {
-  permission: Boolean!
-}
-
-type UsersFields_enableAPIKey_Delete {
+type UsersFields_deletedAt_Validate {
   permission: Boolean!
 }
 
@@ -2675,6 +4323,7 @@ type UsersFields_apiKey {
   read: UsersFields_apiKey_Read
   update: UsersFields_apiKey_Update
   delete: UsersFields_apiKey_Delete
+  validate: UsersFields_apiKey_Validate
 }
 
 type UsersFields_apiKey_Create {
@@ -2693,11 +4342,44 @@ type UsersFields_apiKey_Delete {
   permission: Boolean!
 }
 
+type UsersFields_apiKey_Validate {
+  permission: Boolean!
+}
+
+type UsersFields_apiKeyLast4 {
+  create: UsersFields_apiKeyLast4_Create
+  read: UsersFields_apiKeyLast4_Read
+  update: UsersFields_apiKeyLast4_Update
+  delete: UsersFields_apiKeyLast4_Delete
+  validate: UsersFields_apiKeyLast4_Validate
+}
+
+type UsersFields_apiKeyLast4_Create {
+  permission: Boolean!
+}
+
+type UsersFields_apiKeyLast4_Read {
+  permission: Boolean!
+}
+
+type UsersFields_apiKeyLast4_Update {
+  permission: Boolean!
+}
+
+type UsersFields_apiKeyLast4_Delete {
+  permission: Boolean!
+}
+
+type UsersFields_apiKeyLast4_Validate {
+  permission: Boolean!
+}
+
 type UsersFields_email {
   create: UsersFields_email_Create
   read: UsersFields_email_Read
   update: UsersFields_email_Update
   delete: UsersFields_email_Delete
+  validate: UsersFields_email_Validate
 }
 
 type UsersFields_email_Create {
@@ -2716,11 +4398,16 @@ type UsersFields_email_Delete {
   permission: Boolean!
 }
 
+type UsersFields_email_Validate {
+  permission: Boolean!
+}
+
 type UsersFields_sessions {
   create: UsersFields_sessions_Create
   read: UsersFields_sessions_Read
   update: UsersFields_sessions_Update
   delete: UsersFields_sessions_Delete
+  validate: UsersFields_sessions_Validate
   fields: UsersFields_sessions_Fields
 }
 
@@ -2740,10 +4427,19 @@ type UsersFields_sessions_Delete {
   permission: Boolean!
 }
 
+type UsersFields_sessions_Validate {
+  permission: Boolean!
+}
+
 type UsersFields_sessions_Fields {
   id: UsersFields_sessions_id
   createdAt: UsersFields_sessions_createdAt
   expiresAt: UsersFields_sessions_expiresAt
+  refreshCount: UsersFields_sessions_refreshCount
+  refreshedAt: UsersFields_sessions_refreshedAt
+  label: UsersFields_sessions_label
+  type: UsersFields_sessions_type
+  metadata: UsersFields_sessions_metadata
 }
 
 type UsersFields_sessions_id {
@@ -2751,6 +4447,7 @@ type UsersFields_sessions_id {
   read: UsersFields_sessions_id_Read
   update: UsersFields_sessions_id_Update
   delete: UsersFields_sessions_id_Delete
+  validate: UsersFields_sessions_id_Validate
 }
 
 type UsersFields_sessions_id_Create {
@@ -2769,11 +4466,16 @@ type UsersFields_sessions_id_Delete {
   permission: Boolean!
 }
 
+type UsersFields_sessions_id_Validate {
+  permission: Boolean!
+}
+
 type UsersFields_sessions_createdAt {
   create: UsersFields_sessions_createdAt_Create
   read: UsersFields_sessions_createdAt_Read
   update: UsersFields_sessions_createdAt_Update
   delete: UsersFields_sessions_createdAt_Delete
+  validate: UsersFields_sessions_createdAt_Validate
 }
 
 type UsersFields_sessions_createdAt_Create {
@@ -2792,11 +4494,16 @@ type UsersFields_sessions_createdAt_Delete {
   permission: Boolean!
 }
 
+type UsersFields_sessions_createdAt_Validate {
+  permission: Boolean!
+}
+
 type UsersFields_sessions_expiresAt {
   create: UsersFields_sessions_expiresAt_Create
   read: UsersFields_sessions_expiresAt_Read
   update: UsersFields_sessions_expiresAt_Update
   delete: UsersFields_sessions_expiresAt_Delete
+  validate: UsersFields_sessions_expiresAt_Validate
 }
 
 type UsersFields_sessions_expiresAt_Create {
@@ -2812,6 +4519,150 @@ type UsersFields_sessions_expiresAt_Update {
 }
 
 type UsersFields_sessions_expiresAt_Delete {
+  permission: Boolean!
+}
+
+type UsersFields_sessions_expiresAt_Validate {
+  permission: Boolean!
+}
+
+type UsersFields_sessions_refreshCount {
+  create: UsersFields_sessions_refreshCount_Create
+  read: UsersFields_sessions_refreshCount_Read
+  update: UsersFields_sessions_refreshCount_Update
+  delete: UsersFields_sessions_refreshCount_Delete
+  validate: UsersFields_sessions_refreshCount_Validate
+}
+
+type UsersFields_sessions_refreshCount_Create {
+  permission: Boolean!
+}
+
+type UsersFields_sessions_refreshCount_Read {
+  permission: Boolean!
+}
+
+type UsersFields_sessions_refreshCount_Update {
+  permission: Boolean!
+}
+
+type UsersFields_sessions_refreshCount_Delete {
+  permission: Boolean!
+}
+
+type UsersFields_sessions_refreshCount_Validate {
+  permission: Boolean!
+}
+
+type UsersFields_sessions_refreshedAt {
+  create: UsersFields_sessions_refreshedAt_Create
+  read: UsersFields_sessions_refreshedAt_Read
+  update: UsersFields_sessions_refreshedAt_Update
+  delete: UsersFields_sessions_refreshedAt_Delete
+  validate: UsersFields_sessions_refreshedAt_Validate
+}
+
+type UsersFields_sessions_refreshedAt_Create {
+  permission: Boolean!
+}
+
+type UsersFields_sessions_refreshedAt_Read {
+  permission: Boolean!
+}
+
+type UsersFields_sessions_refreshedAt_Update {
+  permission: Boolean!
+}
+
+type UsersFields_sessions_refreshedAt_Delete {
+  permission: Boolean!
+}
+
+type UsersFields_sessions_refreshedAt_Validate {
+  permission: Boolean!
+}
+
+type UsersFields_sessions_label {
+  create: UsersFields_sessions_label_Create
+  read: UsersFields_sessions_label_Read
+  update: UsersFields_sessions_label_Update
+  delete: UsersFields_sessions_label_Delete
+  validate: UsersFields_sessions_label_Validate
+}
+
+type UsersFields_sessions_label_Create {
+  permission: Boolean!
+}
+
+type UsersFields_sessions_label_Read {
+  permission: Boolean!
+}
+
+type UsersFields_sessions_label_Update {
+  permission: Boolean!
+}
+
+type UsersFields_sessions_label_Delete {
+  permission: Boolean!
+}
+
+type UsersFields_sessions_label_Validate {
+  permission: Boolean!
+}
+
+type UsersFields_sessions_type {
+  create: UsersFields_sessions_type_Create
+  read: UsersFields_sessions_type_Read
+  update: UsersFields_sessions_type_Update
+  delete: UsersFields_sessions_type_Delete
+  validate: UsersFields_sessions_type_Validate
+}
+
+type UsersFields_sessions_type_Create {
+  permission: Boolean!
+}
+
+type UsersFields_sessions_type_Read {
+  permission: Boolean!
+}
+
+type UsersFields_sessions_type_Update {
+  permission: Boolean!
+}
+
+type UsersFields_sessions_type_Delete {
+  permission: Boolean!
+}
+
+type UsersFields_sessions_type_Validate {
+  permission: Boolean!
+}
+
+type UsersFields_sessions_metadata {
+  create: UsersFields_sessions_metadata_Create
+  read: UsersFields_sessions_metadata_Read
+  update: UsersFields_sessions_metadata_Update
+  delete: UsersFields_sessions_metadata_Delete
+  validate: UsersFields_sessions_metadata_Validate
+}
+
+type UsersFields_sessions_metadata_Create {
+  permission: Boolean!
+}
+
+type UsersFields_sessions_metadata_Read {
+  permission: Boolean!
+}
+
+type UsersFields_sessions_metadata_Update {
+  permission: Boolean!
+}
+
+type UsersFields_sessions_metadata_Delete {
+  permission: Boolean!
+}
+
+type UsersFields_sessions_metadata_Validate {
   permission: Boolean!
 }
 
@@ -2835,6 +4686,11 @@ type UsersDeleteAccess {
   where: JSONObject
 }
 
+type UsersValidateAccess {
+  permission: Boolean!
+  where: JSONObject
+}
+
 type UsersUnlockAccess {
   permission: Boolean!
   where: JSONObject
@@ -2851,12 +4707,16 @@ type tenantsAccess {
   read: TenantsReadAccess
   update: TenantsUpdateAccess
   delete: TenantsDeleteAccess
+  validate: TenantsValidateAccess
+  readVersions: TenantsReadVersionsAccess
 }
 
 type TenantsFields {
   name: TenantsFields_name
   description: TenantsFields_description
   domain: TenantsFields_domain
+  createdBy: TenantsFields_createdBy
+  updatedBy: TenantsFields_updatedBy
   updatedAt: TenantsFields_updatedAt
   createdAt: TenantsFields_createdAt
   deletedAt: TenantsFields_deletedAt
@@ -2867,6 +4727,7 @@ type TenantsFields_name {
   read: TenantsFields_name_Read
   update: TenantsFields_name_Update
   delete: TenantsFields_name_Delete
+  validate: TenantsFields_name_Validate
 }
 
 type TenantsFields_name_Create {
@@ -2885,11 +4746,16 @@ type TenantsFields_name_Delete {
   permission: Boolean!
 }
 
+type TenantsFields_name_Validate {
+  permission: Boolean!
+}
+
 type TenantsFields_description {
   create: TenantsFields_description_Create
   read: TenantsFields_description_Read
   update: TenantsFields_description_Update
   delete: TenantsFields_description_Delete
+  validate: TenantsFields_description_Validate
 }
 
 type TenantsFields_description_Create {
@@ -2908,11 +4774,16 @@ type TenantsFields_description_Delete {
   permission: Boolean!
 }
 
+type TenantsFields_description_Validate {
+  permission: Boolean!
+}
+
 type TenantsFields_domain {
   create: TenantsFields_domain_Create
   read: TenantsFields_domain_Read
   update: TenantsFields_domain_Update
   delete: TenantsFields_domain_Delete
+  validate: TenantsFields_domain_Validate
 }
 
 type TenantsFields_domain_Create {
@@ -2931,11 +4802,72 @@ type TenantsFields_domain_Delete {
   permission: Boolean!
 }
 
+type TenantsFields_domain_Validate {
+  permission: Boolean!
+}
+
+type TenantsFields_createdBy {
+  create: TenantsFields_createdBy_Create
+  read: TenantsFields_createdBy_Read
+  update: TenantsFields_createdBy_Update
+  delete: TenantsFields_createdBy_Delete
+  validate: TenantsFields_createdBy_Validate
+}
+
+type TenantsFields_createdBy_Create {
+  permission: Boolean!
+}
+
+type TenantsFields_createdBy_Read {
+  permission: Boolean!
+}
+
+type TenantsFields_createdBy_Update {
+  permission: Boolean!
+}
+
+type TenantsFields_createdBy_Delete {
+  permission: Boolean!
+}
+
+type TenantsFields_createdBy_Validate {
+  permission: Boolean!
+}
+
+type TenantsFields_updatedBy {
+  create: TenantsFields_updatedBy_Create
+  read: TenantsFields_updatedBy_Read
+  update: TenantsFields_updatedBy_Update
+  delete: TenantsFields_updatedBy_Delete
+  validate: TenantsFields_updatedBy_Validate
+}
+
+type TenantsFields_updatedBy_Create {
+  permission: Boolean!
+}
+
+type TenantsFields_updatedBy_Read {
+  permission: Boolean!
+}
+
+type TenantsFields_updatedBy_Update {
+  permission: Boolean!
+}
+
+type TenantsFields_updatedBy_Delete {
+  permission: Boolean!
+}
+
+type TenantsFields_updatedBy_Validate {
+  permission: Boolean!
+}
+
 type TenantsFields_updatedAt {
   create: TenantsFields_updatedAt_Create
   read: TenantsFields_updatedAt_Read
   update: TenantsFields_updatedAt_Update
   delete: TenantsFields_updatedAt_Delete
+  validate: TenantsFields_updatedAt_Validate
 }
 
 type TenantsFields_updatedAt_Create {
@@ -2954,11 +4886,16 @@ type TenantsFields_updatedAt_Delete {
   permission: Boolean!
 }
 
+type TenantsFields_updatedAt_Validate {
+  permission: Boolean!
+}
+
 type TenantsFields_createdAt {
   create: TenantsFields_createdAt_Create
   read: TenantsFields_createdAt_Read
   update: TenantsFields_createdAt_Update
   delete: TenantsFields_createdAt_Delete
+  validate: TenantsFields_createdAt_Validate
 }
 
 type TenantsFields_createdAt_Create {
@@ -2977,11 +4914,16 @@ type TenantsFields_createdAt_Delete {
   permission: Boolean!
 }
 
+type TenantsFields_createdAt_Validate {
+  permission: Boolean!
+}
+
 type TenantsFields_deletedAt {
   create: TenantsFields_deletedAt_Create
   read: TenantsFields_deletedAt_Read
   update: TenantsFields_deletedAt_Update
   delete: TenantsFields_deletedAt_Delete
+  validate: TenantsFields_deletedAt_Validate
 }
 
 type TenantsFields_deletedAt_Create {
@@ -2997,6 +4939,10 @@ type TenantsFields_deletedAt_Update {
 }
 
 type TenantsFields_deletedAt_Delete {
+  permission: Boolean!
+}
+
+type TenantsFields_deletedAt_Validate {
   permission: Boolean!
 }
 
@@ -3020,12 +4966,23 @@ type TenantsDeleteAccess {
   where: JSONObject
 }
 
+type TenantsValidateAccess {
+  permission: Boolean!
+  where: JSONObject
+}
+
+type TenantsReadVersionsAccess {
+  permission: Boolean!
+  where: JSONObject
+}
+
 type payload_kvAccess {
   fields: PayloadKvFields
   create: PayloadKvCreateAccess
   read: PayloadKvReadAccess
   update: PayloadKvUpdateAccess
   delete: PayloadKvDeleteAccess
+  validate: PayloadKvValidateAccess
 }
 
 type PayloadKvFields {
@@ -3038,6 +4995,7 @@ type PayloadKvFields_key {
   read: PayloadKvFields_key_Read
   update: PayloadKvFields_key_Update
   delete: PayloadKvFields_key_Delete
+  validate: PayloadKvFields_key_Validate
 }
 
 type PayloadKvFields_key_Create {
@@ -3056,11 +5014,16 @@ type PayloadKvFields_key_Delete {
   permission: Boolean!
 }
 
+type PayloadKvFields_key_Validate {
+  permission: Boolean!
+}
+
 type PayloadKvFields_data {
   create: PayloadKvFields_data_Create
   read: PayloadKvFields_data_Read
   update: PayloadKvFields_data_Update
   delete: PayloadKvFields_data_Delete
+  validate: PayloadKvFields_data_Validate
 }
 
 type PayloadKvFields_data_Create {
@@ -3076,6 +5039,10 @@ type PayloadKvFields_data_Update {
 }
 
 type PayloadKvFields_data_Delete {
+  permission: Boolean!
+}
+
+type PayloadKvFields_data_Validate {
   permission: Boolean!
 }
 
@@ -3099,12 +5066,18 @@ type PayloadKvDeleteAccess {
   where: JSONObject
 }
 
+type PayloadKvValidateAccess {
+  permission: Boolean!
+  where: JSONObject
+}
+
 type payload_locked_documentsAccess {
   fields: PayloadLockedDocumentsFields
   create: PayloadLockedDocumentsCreateAccess
   read: PayloadLockedDocumentsReadAccess
   update: PayloadLockedDocumentsUpdateAccess
   delete: PayloadLockedDocumentsDeleteAccess
+  validate: PayloadLockedDocumentsValidateAccess
 }
 
 type PayloadLockedDocumentsFields {
@@ -3120,6 +5093,7 @@ type PayloadLockedDocumentsFields_document {
   read: PayloadLockedDocumentsFields_document_Read
   update: PayloadLockedDocumentsFields_document_Update
   delete: PayloadLockedDocumentsFields_document_Delete
+  validate: PayloadLockedDocumentsFields_document_Validate
 }
 
 type PayloadLockedDocumentsFields_document_Create {
@@ -3138,11 +5112,16 @@ type PayloadLockedDocumentsFields_document_Delete {
   permission: Boolean!
 }
 
+type PayloadLockedDocumentsFields_document_Validate {
+  permission: Boolean!
+}
+
 type PayloadLockedDocumentsFields_globalSlug {
   create: PayloadLockedDocumentsFields_globalSlug_Create
   read: PayloadLockedDocumentsFields_globalSlug_Read
   update: PayloadLockedDocumentsFields_globalSlug_Update
   delete: PayloadLockedDocumentsFields_globalSlug_Delete
+  validate: PayloadLockedDocumentsFields_globalSlug_Validate
 }
 
 type PayloadLockedDocumentsFields_globalSlug_Create {
@@ -3161,11 +5140,16 @@ type PayloadLockedDocumentsFields_globalSlug_Delete {
   permission: Boolean!
 }
 
+type PayloadLockedDocumentsFields_globalSlug_Validate {
+  permission: Boolean!
+}
+
 type PayloadLockedDocumentsFields_user {
   create: PayloadLockedDocumentsFields_user_Create
   read: PayloadLockedDocumentsFields_user_Read
   update: PayloadLockedDocumentsFields_user_Update
   delete: PayloadLockedDocumentsFields_user_Delete
+  validate: PayloadLockedDocumentsFields_user_Validate
 }
 
 type PayloadLockedDocumentsFields_user_Create {
@@ -3184,11 +5168,16 @@ type PayloadLockedDocumentsFields_user_Delete {
   permission: Boolean!
 }
 
+type PayloadLockedDocumentsFields_user_Validate {
+  permission: Boolean!
+}
+
 type PayloadLockedDocumentsFields_updatedAt {
   create: PayloadLockedDocumentsFields_updatedAt_Create
   read: PayloadLockedDocumentsFields_updatedAt_Read
   update: PayloadLockedDocumentsFields_updatedAt_Update
   delete: PayloadLockedDocumentsFields_updatedAt_Delete
+  validate: PayloadLockedDocumentsFields_updatedAt_Validate
 }
 
 type PayloadLockedDocumentsFields_updatedAt_Create {
@@ -3207,11 +5196,16 @@ type PayloadLockedDocumentsFields_updatedAt_Delete {
   permission: Boolean!
 }
 
+type PayloadLockedDocumentsFields_updatedAt_Validate {
+  permission: Boolean!
+}
+
 type PayloadLockedDocumentsFields_createdAt {
   create: PayloadLockedDocumentsFields_createdAt_Create
   read: PayloadLockedDocumentsFields_createdAt_Read
   update: PayloadLockedDocumentsFields_createdAt_Update
   delete: PayloadLockedDocumentsFields_createdAt_Delete
+  validate: PayloadLockedDocumentsFields_createdAt_Validate
 }
 
 type PayloadLockedDocumentsFields_createdAt_Create {
@@ -3227,6 +5221,10 @@ type PayloadLockedDocumentsFields_createdAt_Update {
 }
 
 type PayloadLockedDocumentsFields_createdAt_Delete {
+  permission: Boolean!
+}
+
+type PayloadLockedDocumentsFields_createdAt_Validate {
   permission: Boolean!
 }
 
@@ -3250,12 +5248,18 @@ type PayloadLockedDocumentsDeleteAccess {
   where: JSONObject
 }
 
+type PayloadLockedDocumentsValidateAccess {
+  permission: Boolean!
+  where: JSONObject
+}
+
 type payload_preferencesAccess {
   fields: PayloadPreferencesFields
   create: PayloadPreferencesCreateAccess
   read: PayloadPreferencesReadAccess
   update: PayloadPreferencesUpdateAccess
   delete: PayloadPreferencesDeleteAccess
+  validate: PayloadPreferencesValidateAccess
 }
 
 type PayloadPreferencesFields {
@@ -3271,6 +5275,7 @@ type PayloadPreferencesFields_user {
   read: PayloadPreferencesFields_user_Read
   update: PayloadPreferencesFields_user_Update
   delete: PayloadPreferencesFields_user_Delete
+  validate: PayloadPreferencesFields_user_Validate
 }
 
 type PayloadPreferencesFields_user_Create {
@@ -3289,11 +5294,16 @@ type PayloadPreferencesFields_user_Delete {
   permission: Boolean!
 }
 
+type PayloadPreferencesFields_user_Validate {
+  permission: Boolean!
+}
+
 type PayloadPreferencesFields_key {
   create: PayloadPreferencesFields_key_Create
   read: PayloadPreferencesFields_key_Read
   update: PayloadPreferencesFields_key_Update
   delete: PayloadPreferencesFields_key_Delete
+  validate: PayloadPreferencesFields_key_Validate
 }
 
 type PayloadPreferencesFields_key_Create {
@@ -3312,11 +5322,16 @@ type PayloadPreferencesFields_key_Delete {
   permission: Boolean!
 }
 
+type PayloadPreferencesFields_key_Validate {
+  permission: Boolean!
+}
+
 type PayloadPreferencesFields_value {
   create: PayloadPreferencesFields_value_Create
   read: PayloadPreferencesFields_value_Read
   update: PayloadPreferencesFields_value_Update
   delete: PayloadPreferencesFields_value_Delete
+  validate: PayloadPreferencesFields_value_Validate
 }
 
 type PayloadPreferencesFields_value_Create {
@@ -3335,11 +5350,16 @@ type PayloadPreferencesFields_value_Delete {
   permission: Boolean!
 }
 
+type PayloadPreferencesFields_value_Validate {
+  permission: Boolean!
+}
+
 type PayloadPreferencesFields_updatedAt {
   create: PayloadPreferencesFields_updatedAt_Create
   read: PayloadPreferencesFields_updatedAt_Read
   update: PayloadPreferencesFields_updatedAt_Update
   delete: PayloadPreferencesFields_updatedAt_Delete
+  validate: PayloadPreferencesFields_updatedAt_Validate
 }
 
 type PayloadPreferencesFields_updatedAt_Create {
@@ -3358,11 +5378,16 @@ type PayloadPreferencesFields_updatedAt_Delete {
   permission: Boolean!
 }
 
+type PayloadPreferencesFields_updatedAt_Validate {
+  permission: Boolean!
+}
+
 type PayloadPreferencesFields_createdAt {
   create: PayloadPreferencesFields_createdAt_Create
   read: PayloadPreferencesFields_createdAt_Read
   update: PayloadPreferencesFields_createdAt_Update
   delete: PayloadPreferencesFields_createdAt_Delete
+  validate: PayloadPreferencesFields_createdAt_Validate
 }
 
 type PayloadPreferencesFields_createdAt_Create {
@@ -3378,6 +5403,10 @@ type PayloadPreferencesFields_createdAt_Update {
 }
 
 type PayloadPreferencesFields_createdAt_Delete {
+  permission: Boolean!
+}
+
+type PayloadPreferencesFields_createdAt_Validate {
   permission: Boolean!
 }
 
@@ -3401,9 +5430,342 @@ type PayloadPreferencesDeleteAccess {
   where: JSONObject
 }
 
+type PayloadPreferencesValidateAccess {
+  permission: Boolean!
+  where: JSONObject
+}
+
+type payload_llm_instructionsAccess {
+  fields: PayloadLlmInstructionsFields
+  create: PayloadLlmInstructionsCreateAccess
+  read: PayloadLlmInstructionsReadAccess
+  update: PayloadLlmInstructionsUpdateAccess
+  delete: PayloadLlmInstructionsDeleteAccess
+  validate: PayloadLlmInstructionsValidateAccess
+}
+
+type PayloadLlmInstructionsFields {
+  id: PayloadLlmInstructionsFields_id
+  entitySlug: PayloadLlmInstructionsFields_entitySlug
+  title: PayloadLlmInstructionsFields_title
+  entityType: PayloadLlmInstructionsFields_entityType
+  additionalInstructions: PayloadLlmInstructionsFields_additionalInstructions
+  systemInstructions: PayloadLlmInstructionsFields_systemInstructions
+  createdBy: PayloadLlmInstructionsFields_createdBy
+  updatedBy: PayloadLlmInstructionsFields_updatedBy
+  updatedAt: PayloadLlmInstructionsFields_updatedAt
+  createdAt: PayloadLlmInstructionsFields_createdAt
+}
+
+type PayloadLlmInstructionsFields_id {
+  create: PayloadLlmInstructionsFields_id_Create
+  read: PayloadLlmInstructionsFields_id_Read
+  update: PayloadLlmInstructionsFields_id_Update
+  delete: PayloadLlmInstructionsFields_id_Delete
+  validate: PayloadLlmInstructionsFields_id_Validate
+}
+
+type PayloadLlmInstructionsFields_id_Create {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_id_Read {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_id_Update {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_id_Delete {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_id_Validate {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_entitySlug {
+  create: PayloadLlmInstructionsFields_entitySlug_Create
+  read: PayloadLlmInstructionsFields_entitySlug_Read
+  update: PayloadLlmInstructionsFields_entitySlug_Update
+  delete: PayloadLlmInstructionsFields_entitySlug_Delete
+  validate: PayloadLlmInstructionsFields_entitySlug_Validate
+}
+
+type PayloadLlmInstructionsFields_entitySlug_Create {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_entitySlug_Read {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_entitySlug_Update {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_entitySlug_Delete {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_entitySlug_Validate {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_title {
+  create: PayloadLlmInstructionsFields_title_Create
+  read: PayloadLlmInstructionsFields_title_Read
+  update: PayloadLlmInstructionsFields_title_Update
+  delete: PayloadLlmInstructionsFields_title_Delete
+  validate: PayloadLlmInstructionsFields_title_Validate
+}
+
+type PayloadLlmInstructionsFields_title_Create {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_title_Read {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_title_Update {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_title_Delete {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_title_Validate {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_entityType {
+  create: PayloadLlmInstructionsFields_entityType_Create
+  read: PayloadLlmInstructionsFields_entityType_Read
+  update: PayloadLlmInstructionsFields_entityType_Update
+  delete: PayloadLlmInstructionsFields_entityType_Delete
+  validate: PayloadLlmInstructionsFields_entityType_Validate
+}
+
+type PayloadLlmInstructionsFields_entityType_Create {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_entityType_Read {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_entityType_Update {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_entityType_Delete {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_entityType_Validate {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_additionalInstructions {
+  create: PayloadLlmInstructionsFields_additionalInstructions_Create
+  read: PayloadLlmInstructionsFields_additionalInstructions_Read
+  update: PayloadLlmInstructionsFields_additionalInstructions_Update
+  delete: PayloadLlmInstructionsFields_additionalInstructions_Delete
+  validate: PayloadLlmInstructionsFields_additionalInstructions_Validate
+}
+
+type PayloadLlmInstructionsFields_additionalInstructions_Create {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_additionalInstructions_Read {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_additionalInstructions_Update {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_additionalInstructions_Delete {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_additionalInstructions_Validate {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_systemInstructions {
+  create: PayloadLlmInstructionsFields_systemInstructions_Create
+  read: PayloadLlmInstructionsFields_systemInstructions_Read
+  update: PayloadLlmInstructionsFields_systemInstructions_Update
+  delete: PayloadLlmInstructionsFields_systemInstructions_Delete
+  validate: PayloadLlmInstructionsFields_systemInstructions_Validate
+}
+
+type PayloadLlmInstructionsFields_systemInstructions_Create {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_systemInstructions_Read {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_systemInstructions_Update {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_systemInstructions_Delete {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_systemInstructions_Validate {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_createdBy {
+  create: PayloadLlmInstructionsFields_createdBy_Create
+  read: PayloadLlmInstructionsFields_createdBy_Read
+  update: PayloadLlmInstructionsFields_createdBy_Update
+  delete: PayloadLlmInstructionsFields_createdBy_Delete
+  validate: PayloadLlmInstructionsFields_createdBy_Validate
+}
+
+type PayloadLlmInstructionsFields_createdBy_Create {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_createdBy_Read {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_createdBy_Update {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_createdBy_Delete {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_createdBy_Validate {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_updatedBy {
+  create: PayloadLlmInstructionsFields_updatedBy_Create
+  read: PayloadLlmInstructionsFields_updatedBy_Read
+  update: PayloadLlmInstructionsFields_updatedBy_Update
+  delete: PayloadLlmInstructionsFields_updatedBy_Delete
+  validate: PayloadLlmInstructionsFields_updatedBy_Validate
+}
+
+type PayloadLlmInstructionsFields_updatedBy_Create {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_updatedBy_Read {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_updatedBy_Update {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_updatedBy_Delete {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_updatedBy_Validate {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_updatedAt {
+  create: PayloadLlmInstructionsFields_updatedAt_Create
+  read: PayloadLlmInstructionsFields_updatedAt_Read
+  update: PayloadLlmInstructionsFields_updatedAt_Update
+  delete: PayloadLlmInstructionsFields_updatedAt_Delete
+  validate: PayloadLlmInstructionsFields_updatedAt_Validate
+}
+
+type PayloadLlmInstructionsFields_updatedAt_Create {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_updatedAt_Read {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_updatedAt_Update {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_updatedAt_Delete {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_updatedAt_Validate {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_createdAt {
+  create: PayloadLlmInstructionsFields_createdAt_Create
+  read: PayloadLlmInstructionsFields_createdAt_Read
+  update: PayloadLlmInstructionsFields_createdAt_Update
+  delete: PayloadLlmInstructionsFields_createdAt_Delete
+  validate: PayloadLlmInstructionsFields_createdAt_Validate
+}
+
+type PayloadLlmInstructionsFields_createdAt_Create {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_createdAt_Read {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_createdAt_Update {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_createdAt_Delete {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsFields_createdAt_Validate {
+  permission: Boolean!
+}
+
+type PayloadLlmInstructionsCreateAccess {
+  permission: Boolean!
+  where: JSONObject
+}
+
+type PayloadLlmInstructionsReadAccess {
+  permission: Boolean!
+  where: JSONObject
+}
+
+type PayloadLlmInstructionsUpdateAccess {
+  permission: Boolean!
+  where: JSONObject
+}
+
+type PayloadLlmInstructionsDeleteAccess {
+  permission: Boolean!
+  where: JSONObject
+}
+
+type PayloadLlmInstructionsValidateAccess {
+  permission: Boolean!
+  where: JSONObject
+}
+
 type Mutation {
   createUser(data: mutationUserInput!, draft: Boolean, locale: LocaleInputType): User
   updateUser(id: String!, autosave: Boolean, data: mutationUserUpdateInput!, draft: Boolean, locale: LocaleInputType, trash: Boolean): User
+  validateUser(id: String, data: mutationUserValidationInput, draft: Boolean, locale: LocaleInputType): PayloadValidationResult
   deleteUser(id: String!, trash: Boolean): User
   restoreVersionUser(id: String, draft: Boolean): User
   refreshTokenUser: usersRefreshedUser
@@ -3415,20 +5777,29 @@ type Mutation {
   verifyEmailUser(token: String): Boolean
   createTenant(data: mutationTenantInput!, draft: Boolean, locale: LocaleInputType): Tenant
   updateTenant(id: String!, autosave: Boolean, data: mutationTenantUpdateInput!, draft: Boolean, locale: LocaleInputType, trash: Boolean): Tenant
+  validateTenant(id: String, data: mutationTenantValidationInput, draft: Boolean, locale: LocaleInputType): PayloadValidationResult
   deleteTenant(id: String!, trash: Boolean): Tenant
   duplicateTenant(id: String!, data: mutationTenantInput!): Tenant
+  restoreVersionTenant(id: String, draft: Boolean): Tenant
   createPayloadKv(data: mutationPayloadKvInput!, draft: Boolean, locale: LocaleInputType): PayloadKv
   updatePayloadKv(id: String!, autosave: Boolean, data: mutationPayloadKvUpdateInput!, draft: Boolean, locale: LocaleInputType, trash: Boolean): PayloadKv
+  validatePayloadKv(id: String, data: mutationPayloadKvValidationInput, draft: Boolean, locale: LocaleInputType): PayloadValidationResult
   deletePayloadKv(id: String!, trash: Boolean): PayloadKv
   duplicatePayloadKv(id: String!, data: mutationPayloadKvInput!): PayloadKv
   createPayloadLockedDocument(data: mutationPayloadLockedDocumentInput!, draft: Boolean, locale: LocaleInputType): PayloadLockedDocument
   updatePayloadLockedDocument(id: String!, autosave: Boolean, data: mutationPayloadLockedDocumentUpdateInput!, draft: Boolean, locale: LocaleInputType, trash: Boolean): PayloadLockedDocument
+  validatePayloadLockedDocument(id: String, data: mutationPayloadLockedDocumentValidationInput, draft: Boolean, locale: LocaleInputType): PayloadValidationResult
   deletePayloadLockedDocument(id: String!, trash: Boolean): PayloadLockedDocument
   duplicatePayloadLockedDocument(id: String!, data: mutationPayloadLockedDocumentInput!): PayloadLockedDocument
   createPayloadPreference(data: mutationPayloadPreferenceInput!, draft: Boolean, locale: LocaleInputType): PayloadPreference
   updatePayloadPreference(id: String!, autosave: Boolean, data: mutationPayloadPreferenceUpdateInput!, draft: Boolean, locale: LocaleInputType, trash: Boolean): PayloadPreference
+  validatePayloadPreference(id: String, data: mutationPayloadPreferenceValidationInput, draft: Boolean, locale: LocaleInputType): PayloadValidationResult
   deletePayloadPreference(id: String!, trash: Boolean): PayloadPreference
   duplicatePayloadPreference(id: String!, data: mutationPayloadPreferenceInput!): PayloadPreference
+  createPayloadLlmInstruction(data: mutationPayloadLlmInstructionInput!, draft: Boolean, locale: LocaleInputType): PayloadLlmInstruction
+  updatePayloadLlmInstruction(id: String!, autosave: Boolean, data: mutationPayloadLlmInstructionUpdateInput!, draft: Boolean, locale: LocaleInputType, trash: Boolean): PayloadLlmInstruction
+  validatePayloadLlmInstruction(id: String, data: mutationPayloadLlmInstructionValidationInput, draft: Boolean, locale: LocaleInputType): PayloadValidationResult
+  deletePayloadLlmInstruction(id: String!, trash: Boolean): PayloadLlmInstruction
 }
 
 input mutationUserInput {
@@ -3437,19 +5808,14 @@ input mutationUserInput {
   fullName: String
   roles: [User_roles_MutationInput]
   tenants: [mutationUser_TenantsInput]
+  createdBy: User_CreatedByRelationshipInput
+  updatedBy: User_UpdatedByRelationshipInput
   updatedAt: String
   createdAt: String
   deletedAt: String
-  enableAPIKey: Boolean
   apiKey: String
-  apiKeyIndex: String
+  apiKeyLast4: String
   email: String!
-  resetPasswordToken: String
-  resetPasswordExpiration: String
-  salt: String
-  hash: String
-  loginAttempts: Float
-  lockUntil: String
   sessions: [mutationUser_SessionsInput]
   password: String!
 }
@@ -3470,10 +5836,33 @@ enum User_Tenants_roles_MutationInput {
   TENANT_USER
 }
 
+input User_CreatedByRelationshipInput {
+  relationTo: User_CreatedByRelationshipInputRelationTo
+  value: JSON
+}
+
+enum User_CreatedByRelationshipInputRelationTo {
+  users
+}
+
+input User_UpdatedByRelationshipInput {
+  relationTo: User_UpdatedByRelationshipInputRelationTo
+  value: JSON
+}
+
+enum User_UpdatedByRelationshipInputRelationTo {
+  users
+}
+
 input mutationUser_SessionsInput {
   id: String!
   createdAt: String
   expiresAt: String!
+  refreshCount: Float
+  refreshedAt: String
+  label: String
+  type: String
+  metadata: JSON
 }
 
 input mutationUserUpdateInput {
@@ -3482,19 +5871,14 @@ input mutationUserUpdateInput {
   fullName: String
   roles: [UserUpdate_roles_MutationInput]
   tenants: [mutationUserUpdate_TenantsInput]
+  createdBy: UserUpdate_CreatedByRelationshipInput
+  updatedBy: UserUpdate_UpdatedByRelationshipInput
   updatedAt: String
   createdAt: String
   deletedAt: String
-  enableAPIKey: Boolean
   apiKey: String
-  apiKeyIndex: String
+  apiKeyLast4: String
   email: String
-  resetPasswordToken: String
-  resetPasswordExpiration: String
-  salt: String
-  hash: String
-  loginAttempts: Float
-  lockUntil: String
   sessions: [mutationUserUpdate_SessionsInput]
   password: String
 }
@@ -3506,7 +5890,7 @@ enum UserUpdate_roles_MutationInput {
 
 input mutationUserUpdate_TenantsInput {
   tenant: String
-  roles: [UserUpdate_Tenants_roles_MutationInput]!
+  roles: [UserUpdate_Tenants_roles_MutationInput]
   id: String
 }
 
@@ -3515,23 +5899,126 @@ enum UserUpdate_Tenants_roles_MutationInput {
   TENANT_USER
 }
 
+input UserUpdate_CreatedByRelationshipInput {
+  relationTo: UserUpdate_CreatedByRelationshipInputRelationTo
+  value: JSON
+}
+
+enum UserUpdate_CreatedByRelationshipInputRelationTo {
+  users
+}
+
+input UserUpdate_UpdatedByRelationshipInput {
+  relationTo: UserUpdate_UpdatedByRelationshipInputRelationTo
+  value: JSON
+}
+
+enum UserUpdate_UpdatedByRelationshipInputRelationTo {
+  users
+}
+
 input mutationUserUpdate_SessionsInput {
-  id: String!
+  id: String
   createdAt: String
-  expiresAt: String!
+  expiresAt: String
+  refreshCount: Float
+  refreshedAt: String
+  label: String
+  type: String
+  metadata: JSON
+}
+
+type PayloadValidationResult {
+  errors: [PayloadValidationFieldError!]!
+  valid: Boolean!
+}
+
+type PayloadValidationFieldError {
+  locale: String
+  message: String!
+  path: String!
+}
+
+input mutationUserValidationInput {
+  firstName: String
+  lastName: String
+  fullName: String
+  roles: [UserValidation_roles_MutationInput]
+  tenants: [mutationUserValidation_TenantsInput]
+  createdBy: UserValidation_CreatedByRelationshipInput
+  updatedBy: UserValidation_UpdatedByRelationshipInput
+  updatedAt: String
+  createdAt: String
+  deletedAt: String
+  apiKey: String
+  apiKeyLast4: String
+  email: String
+  sessions: [mutationUserValidation_SessionsInput]
+  password: String
+}
+
+enum UserValidation_roles_MutationInput {
+  SYSTEM_ADMIN
+  SYSTEM_USER
+}
+
+input mutationUserValidation_TenantsInput {
+  tenant: String
+  roles: [UserValidation_Tenants_roles_MutationInput]
+  id: String
+}
+
+enum UserValidation_Tenants_roles_MutationInput {
+  TENANT_ADMIN
+  TENANT_USER
+}
+
+input UserValidation_CreatedByRelationshipInput {
+  relationTo: UserValidation_CreatedByRelationshipInputRelationTo
+  value: JSON
+}
+
+enum UserValidation_CreatedByRelationshipInputRelationTo {
+  users
+}
+
+input UserValidation_UpdatedByRelationshipInput {
+  relationTo: UserValidation_UpdatedByRelationshipInputRelationTo
+  value: JSON
+}
+
+enum UserValidation_UpdatedByRelationshipInputRelationTo {
+  users
+}
+
+input mutationUserValidation_SessionsInput {
+  id: String
+  createdAt: String
+  expiresAt: String
+  refreshCount: Float
+  refreshedAt: String
+  label: String
+  type: String
+  metadata: JSON
 }
 
 type usersRefreshedUser {
   exp: Int
   refreshedToken: String
-  strategy: String
   user: usersJWT
 }
 
 type usersJWT {
+  roles: [usersJWT_roles!]
   tenants: [usersJWT_Tenants!]
   email: EmailAddress!
   collection: String!
+  _strategy: String
+}
+
+enum usersJWT_roles {
+  SYSTEM_ADMIN
+  SYSTEM_USER
 }
 
 type usersJWT_Tenants {
@@ -3560,18 +6047,87 @@ input mutationTenantInput {
   name: String!
   description: String!
   domain: String!
+  createdBy: Tenant_CreatedByRelationshipInput
+  updatedBy: Tenant_UpdatedByRelationshipInput
   updatedAt: String
   createdAt: String
   deletedAt: String
+}
+
+input Tenant_CreatedByRelationshipInput {
+  relationTo: Tenant_CreatedByRelationshipInputRelationTo
+  value: JSON
+}
+
+enum Tenant_CreatedByRelationshipInputRelationTo {
+  users
+}
+
+input Tenant_UpdatedByRelationshipInput {
+  relationTo: Tenant_UpdatedByRelationshipInputRelationTo
+  value: JSON
+}
+
+enum Tenant_UpdatedByRelationshipInputRelationTo {
+  users
 }
 
 input mutationTenantUpdateInput {
   name: String
   description: String
   domain: String
+  createdBy: TenantUpdate_CreatedByRelationshipInput
+  updatedBy: TenantUpdate_UpdatedByRelationshipInput
   updatedAt: String
   createdAt: String
   deletedAt: String
+}
+
+input TenantUpdate_CreatedByRelationshipInput {
+  relationTo: TenantUpdate_CreatedByRelationshipInputRelationTo
+  value: JSON
+}
+
+enum TenantUpdate_CreatedByRelationshipInputRelationTo {
+  users
+}
+
+input TenantUpdate_UpdatedByRelationshipInput {
+  relationTo: TenantUpdate_UpdatedByRelationshipInputRelationTo
+  value: JSON
+}
+
+enum TenantUpdate_UpdatedByRelationshipInputRelationTo {
+  users
+}
+
+input mutationTenantValidationInput {
+  name: String
+  description: String
+  domain: String
+  createdBy: TenantValidation_CreatedByRelationshipInput
+  updatedBy: TenantValidation_UpdatedByRelationshipInput
+  updatedAt: String
+  createdAt: String
+  deletedAt: String
+}
+
+input TenantValidation_CreatedByRelationshipInput {
+  relationTo: TenantValidation_CreatedByRelationshipInputRelationTo
+  value: JSON
+}
+
+enum TenantValidation_CreatedByRelationshipInputRelationTo {
+  users
+}
+
+input TenantValidation_UpdatedByRelationshipInput {
+  relationTo: TenantValidation_UpdatedByRelationshipInputRelationTo
+  value: JSON
+}
+
+enum TenantValidation_UpdatedByRelationshipInputRelationTo {
+  users
 }
 
 input mutationPayloadKvInput {
@@ -3580,6 +6136,11 @@ input mutationPayloadKvInput {
 }
 
 input mutationPayloadKvUpdateInput {
+  key: String
+  data: JSON
+}
+
+input mutationPayloadKvValidationInput {
   key: String
   data: JSON
 }
@@ -3638,6 +6199,33 @@ enum PayloadLockedDocumentUpdate_UserRelationshipInputRelationTo {
   users
 }
 
+input mutationPayloadLockedDocumentValidationInput {
+  document: PayloadLockedDocumentValidation_DocumentRelationshipInput
+  globalSlug: String
+  user: PayloadLockedDocumentValidation_UserRelationshipInput
+  updatedAt: String
+  createdAt: String
+}
+
+input PayloadLockedDocumentValidation_DocumentRelationshipInput {
+  relationTo: PayloadLockedDocumentValidation_DocumentRelationshipInputRelationTo
+  value: JSON
+}
+
+enum PayloadLockedDocumentValidation_DocumentRelationshipInputRelationTo {
+  users
+  tenants
+}
+
+input PayloadLockedDocumentValidation_UserRelationshipInput {
+  relationTo: PayloadLockedDocumentValidation_UserRelationshipInputRelationTo
+  value: JSON
+}
+
+enum PayloadLockedDocumentValidation_UserRelationshipInputRelationTo {
+  users
+}
+
 input mutationPayloadPreferenceInput {
   user: PayloadPreference_UserRelationshipInput
   key: String
@@ -3669,5 +6257,129 @@ input PayloadPreferenceUpdate_UserRelationshipInput {
 }
 
 enum PayloadPreferenceUpdate_UserRelationshipInputRelationTo {
+  users
+}
+
+input mutationPayloadPreferenceValidationInput {
+  user: PayloadPreferenceValidation_UserRelationshipInput
+  key: String
+  value: JSON
+  updatedAt: String
+  createdAt: String
+}
+
+input PayloadPreferenceValidation_UserRelationshipInput {
+  relationTo: PayloadPreferenceValidation_UserRelationshipInputRelationTo
+  value: JSON
+}
+
+enum PayloadPreferenceValidation_UserRelationshipInputRelationTo {
+  users
+}
+
+input mutationPayloadLlmInstructionInput {
+  id: String
+  entitySlug: String!
+  title: String
+  entityType: PayloadLlmInstruction_entityType_MutationInput!
+  additionalInstructions: JSON
+  systemInstructions: JSON
+  createdBy: PayloadLlmInstruction_CreatedByRelationshipInput
+  updatedBy: PayloadLlmInstruction_UpdatedByRelationshipInput
+  updatedAt: String
+  createdAt: String
+}
+
+enum PayloadLlmInstruction_entityType_MutationInput {
+  collection
+  global
+}
+
+input PayloadLlmInstruction_CreatedByRelationshipInput {
+  relationTo: PayloadLlmInstruction_CreatedByRelationshipInputRelationTo
+  value: JSON
+}
+
+enum PayloadLlmInstruction_CreatedByRelationshipInputRelationTo {
+  users
+}
+
+input PayloadLlmInstruction_UpdatedByRelationshipInput {
+  relationTo: PayloadLlmInstruction_UpdatedByRelationshipInputRelationTo
+  value: JSON
+}
+
+enum PayloadLlmInstruction_UpdatedByRelationshipInputRelationTo {
+  users
+}
+
+input mutationPayloadLlmInstructionUpdateInput {
+  entitySlug: String
+  title: String
+  entityType: PayloadLlmInstructionUpdate_entityType_MutationInput
+  additionalInstructions: JSON
+  systemInstructions: JSON
+  createdBy: PayloadLlmInstructionUpdate_CreatedByRelationshipInput
+  updatedBy: PayloadLlmInstructionUpdate_UpdatedByRelationshipInput
+  updatedAt: String
+  createdAt: String
+}
+
+enum PayloadLlmInstructionUpdate_entityType_MutationInput {
+  collection
+  global
+}
+
+input PayloadLlmInstructionUpdate_CreatedByRelationshipInput {
+  relationTo: PayloadLlmInstructionUpdate_CreatedByRelationshipInputRelationTo
+  value: JSON
+}
+
+enum PayloadLlmInstructionUpdate_CreatedByRelationshipInputRelationTo {
+  users
+}
+
+input PayloadLlmInstructionUpdate_UpdatedByRelationshipInput {
+  relationTo: PayloadLlmInstructionUpdate_UpdatedByRelationshipInputRelationTo
+  value: JSON
+}
+
+enum PayloadLlmInstructionUpdate_UpdatedByRelationshipInputRelationTo {
+  users
+}
+
+input mutationPayloadLlmInstructionValidationInput {
+  id: String
+  entitySlug: String
+  title: String
+  entityType: PayloadLlmInstructionValidation_entityType_MutationInput
+  additionalInstructions: JSON
+  systemInstructions: JSON
+  createdBy: PayloadLlmInstructionValidation_CreatedByRelationshipInput
+  updatedBy: PayloadLlmInstructionValidation_UpdatedByRelationshipInput
+  updatedAt: String
+  createdAt: String
+}
+
+enum PayloadLlmInstructionValidation_entityType_MutationInput {
+  collection
+  global
+}
+
+input PayloadLlmInstructionValidation_CreatedByRelationshipInput {
+  relationTo: PayloadLlmInstructionValidation_CreatedByRelationshipInputRelationTo
+  value: JSON
+}
+
+enum PayloadLlmInstructionValidation_CreatedByRelationshipInputRelationTo {
+  users
+}
+
+input PayloadLlmInstructionValidation_UpdatedByRelationshipInput {
+  relationTo: PayloadLlmInstructionValidation_UpdatedByRelationshipInputRelationTo
+  value: JSON
+}
+
+enum PayloadLlmInstructionValidation_UpdatedByRelationshipInputRelationTo {
   users
 }

@@ -1,0 +1,48 @@
+---
+description: Ship one user story per branch and pull request so reviews stay small
+alwaysApply: true
+---
+
+# User stories
+
+Ship one user story at a time. A story is one change a teammate can review and merge on its own. This is how agents and people work in this repo.
+
+## Start from the story
+
+1. Take one user story. If it is not written down, write it in one or two sentences first. That sentence is the scope.
+2. Update `main`, then branch from it. Name the branch with a Gitflow prefix and a short slug for the story: `feature/<short-slug>` for new work, `bugfix/<short-slug>` for a defect, `hotfix/<short-slug>` for a fix that has to ship immediately.
+3. Do that story on that branch. A second story gets its own branch and pull request.
+
+## Commits and the pull request
+
+- Commit on the story branch. Message format is in [`commits.mdc`](commits.mdc) and [`docs/COMMITS.md`](../../docs/COMMITS.md). Several commits are fine when they are steps of the same story.
+- Before each commit, and again before opening the pull request, the ship gates in [`ship-checks.mdc`](ship-checks.mdc) must pass.
+- Open a pull request into `main` when the story is done.
+- **`main` receives squash merges.** The PR title becomes the squash commit on `main`, so it must use the same Devmoji + Conventional Commits form as a commit subject: `type(scope): <emoji> <subject>`. Do **not** use the tracker story/theme name as the PR title.
+- **PR body** ties the change to tracking work: link the user story (or stories). For a large cutover that spans many stories under one theme, link the theme (and optionally the child stories). Also say what changed and how to test it.
+- `main` receives merges from those pull requests.
+
+### Example
+
+```text
+Title:  feat(app): ✨ cut over template to Payload 4 beta
+
+Body:
+## Summary
+- …
+
+## Tracking
+- Theme: …
+- Stories: …
+
+## Test plan
+- …
+```
+
+## Size
+
+Keep the diff easy to review. If it is not, split it into smaller stories before opening the pull request. Tests and docs that belong to the story stay in that pull request.
+
+## Explicit override
+
+If the person you are working with explicitly tells you to commit on the current branch, or to push to `main`, follow that instruction for that request.

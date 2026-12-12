@@ -1,0 +1,16 @@
+/**
+ * Admin chrome overrides (imported from `(payload)/layout.tsx`).
+ * Layered after Payload’s defaults so these rules reliably win.
+ */
+
+@layer payload-default, template-admin;
+
+@layer template-admin {
+  /*
+   * Hide the header Localizer. Admin UI language + content locale are kept in sync by
+   * SyncLocaleLanguageProvider; staff pick language on Account (Settings).
+   */
+  .app-header__localizer {
+    display: none;
+  }
+}

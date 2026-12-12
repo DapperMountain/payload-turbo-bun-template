@@ -22,14 +22,15 @@ export const findResourceByKey = async <T>(
   key: string,
   value: unknown,
 ): Promise<T> => {
-  const response = await payload.find({
+  const doc = await payload.findOne({
     collection,
+    depth: 0,
     where: { [key]: { equals: value } },
   })
 
-  expect(response.docs.length).toBeGreaterThan(0)
+  expect(doc).toBeTruthy()
 
-  return response.docs[0] as unknown as T
+  return doc as unknown as T
 }
 
 export const deleteResourceById = async (
@@ -42,12 +43,13 @@ export const deleteResourceById = async (
     id,
   })
 
-  const verifyResponse = await payload.find({
+  const verify = await payload.findOne({
     collection,
+    depth: 0,
     where: { id: { equals: id } },
   })
 
-  expect(verifyResponse.docs.length).toBe(0)
+  expect(verify).toBeNull()
 }
 
 export const createUser = async (

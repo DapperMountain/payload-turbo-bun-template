@@ -1,25 +1,15 @@
-import { Geist, Geist_Mono } from 'next/font/google'
 import type { I18nClient, AcceptedLanguages } from '@payloadcms/translations'
 import type { LanguageOptions } from 'payload'
 import type { ReactNode } from 'react'
 
+import { themeColors } from '@dappermountain/ui/universal/colors'
 import config from '@payload-config'
+import { TamaguiRootProvider } from '@/components/tamagui/provider'
 import { getRequestI18n } from '@/utils/i18n.server'
-import '@dappermountain/ui/globals.css'
 
 import { FrontendProviders } from './_components/providers'
 import { switchLanguageServerAction } from './actions/switch-language'
 import './globals.css'
-
-const geistSans = Geist({
-  subsets: ['latin'],
-  variable: '--font-geist-sans',
-})
-
-const geistMono = Geist_Mono({
-  subsets: ['latin'],
-  variable: '--font-geist-mono',
-})
 
 export default async function Layout(props: { children: ReactNode }) {
   const { children } = props
@@ -40,19 +30,23 @@ export default async function Layout(props: { children: ReactNode }) {
           return { label, value: locale.code as AcceptedLanguages }
         })
 
+  const background = themeColors.light.background
+
   return (
     <html lang={i18n.language} suppressHydrationWarning>
-      <body className={`${geistSans.variable} ${geistMono.variable} min-h-screen font-sans antialiased`}>
-        <FrontendProviders
-          dateFNSKey={i18n.dateFNSKey as I18nClient['dateFNSKey']}
-          fallbackLang={cfg.i18n.fallbackLanguage as AcceptedLanguages}
-          language={i18n.language}
-          languageOptions={languageOptions}
-          switchLanguageServerAction={switchLanguageServerAction}
-          translations={i18n.translations as I18nClient['translations']}
-        >
-          {children}
-        </FrontendProviders>
+      <body style={{ backgroundColor: background, margin: 0, minHeight: '100%' }}>
+        <TamaguiRootProvider followSystem theme="light">
+          <FrontendProviders
+            dateFNSKey={i18n.dateFNSKey as I18nClient['dateFNSKey']}
+            fallbackLang={cfg.i18n.fallbackLanguage as AcceptedLanguages}
+            language={i18n.language}
+            languageOptions={languageOptions}
+            switchLanguageServerAction={switchLanguageServerAction}
+            translations={i18n.translations as I18nClient['translations']}
+          >
+            {children}
+          </FrontendProviders>
+        </TamaguiRootProvider>
       </body>
     </html>
   )

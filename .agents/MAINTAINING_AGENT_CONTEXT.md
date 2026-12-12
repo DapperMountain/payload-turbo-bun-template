@@ -13,24 +13,26 @@ Update documentation when a change could mislead someone following existing docs
 | **Commands & tooling** | `package.json` scripts (`prepare`, hooks); Bun/Turbo/Docker workflow; app `bunfig.toml` / `.env.test` test setup |
 | **Architecture** | New top-level `src/` area; barrel policy; access/collection layout; multi-tenant wiring |
 | **Database** | Migration/seed workflow; test DB env; adapter or ORM references in docs |
-| **i18n** | `src/lang` structure; `custom:*` translation keys; frontend `TranslationProvider` boundary |
-| **Commits / hooks** | `docs/COMMITS.md`, `git-hooks.config.ts`, `scripts/validate-commit-msg.ts`, `.agents/rules/commits.mdc` |
-| **Security** | Local API `overrideAccess`; hook `req` / transaction patterns (also update `security-critical.mdc` if rules change) |
-| **Dependencies (documented stack)** | Replacing a library that docs name explicitly (Tamagui, Lexical, Postgres adapter, etc.) |
+| **i18n** | `src/lang` structure; `custom:*` translation keys; frontend `TranslationProvider` boundary; synced `i18n.mdc` for Payload concepts |
+| **Commits / hooks** | `docs/COMMITS.md`, `git-hooks.config.ts`, `scripts/validate-commit-msg.ts`, `.agents/rules/commits.mdc` (synced — prefer fixing upstream `@dappermountain/agent-practices`) |
+| **Security** | Local API `overrideAccess`; hook `req` / transaction patterns (synced `security-critical.mdc` — prefer fixing `@dappermountain/agent-payload`) |
+| **Agent packages** | Upgrading `@dappermountain/agent-practices` / `agent-payload`; change sync scripts; new synced rule or overrides skill names |
+| **Dependencies (documented stack)** | Replacing a library that docs name explicitly (Tamagui, Lexical, Postgres adapter, Payload SDK, etc.) |
 
 ## When sync is usually not required
 
 - Internal refactor with **unchanged** public paths, env names, scripts, and agent-facing behavior
 - Comment-only or formatting-only edits
 - User asked for a **docs-only** change (no code)
-- Vendored [`.agents/skills/payload/`](skills/payload/) — update only via `bun run skills:update` from repo root, not hand-edits
+- Vendored [`.agents/skills/payload/`](skills/payload/) — update only via `bun run skills:update` from repo root
+- Synced rules / `payload-overrides` — update via `bun run agents:sync` (or the DapperMountain packages); host exceptions: `user-stories.mdc`, `ship-checks.mdc`
 
 ## What to edit (by layer)
 
 | Layer | Locations | Do not hand-edit |
 |-------|-----------|------------------|
-| **Monorepo rules** | [`.agents/rules/*.mdc`](rules/README.md), [`.agents/rules/README.md`](rules/README.md) | — |
-| **Monorepo agent hub** | [`.agents/README.md`](README.md), root [`AGENTS.md`](../AGENTS.md) | `skills/payload/` (vendored) |
+| **Monorepo rules** | [`rules/README.md`](rules/README.md), [`rules/user-stories.mdc`](rules/user-stories.mdc), [`rules/ship-checks.mdc`](rules/ship-checks.mdc) | Synced `rules/*.mdc` from agent packages |
+| **Monorepo agent hub** | [`.agents/README.md`](README.md), root [`AGENTS.md`](../AGENTS.md) | `skills/payload/` (vendored), `skills/payload-overrides/` (synced) |
 | **App — humans** | `apps/<app>/README.md`, `docs/CODE_CONVENTIONS.md`, `config/README.md`, feature READMEs | — |
 | **App — agent overlay** | `apps/<app>/AGENTS.md`, `.agents/skills/dapper-payload-app/` (`SKILL.md` + `reference/*.md`) | — |
 | **Env examples** | `.env.example`, `.env.test.example` — keep in sync with `TESTING.md` and parsers (see app checklist) | — |
@@ -54,3 +56,4 @@ If the user said “code only” but the change is clearly documentation-critica
 - [ ] App `MAINTAINING_DOCS.md` checklist satisfied for touched app?
 - [ ] No stale paths in `AGENTS.md`, skills, or `CODE_CONVENTIONS`?
 - [ ] Vendored Payload skill untouched (or updated via `bun run skills:update` only)?
+- [ ] Synced rules / `payload-overrides` untouched (or refreshed via `bun run agents:sync`)?

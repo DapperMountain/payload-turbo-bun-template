@@ -1,4 +1,9 @@
-Runtime: Bun
+---
+description: Bun is the only runtime and package manager
+alwaysApply: true
+---
+
+# Runtime: Bun
 
 Bun is the ONLY allowed runtime and package manager.
 
@@ -45,28 +50,16 @@ Never generate:
 
 All package.json scripts must be compatible with Bun.
 
-Example:
-
-```JSON
-{
-  "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start"
-  }
-}
-```
-
 Run scripts using:
 
-`bun run dev`
+`bun run <script>`
 
 ---
 
 ## Dependency Management
 
 - Always add dependencies using `bun add`
-- Use `bun add -d for devDependencies`
+- Use `bun add -d` for devDependencies
 
 Do not manually edit package.json dependencies unless necessary.
 
@@ -79,9 +72,9 @@ Do not manually edit package.json dependencies unless necessary.
 
 ## Version pin
 
-Pin Bun in root [`.tool-versions`](../../.tool-versions) only (asdf + CI via `oven-sh/setup-bun` `bun-version-file`).
+Pin Bun in root `.tool-versions` when the repo uses asdf (or equivalent) and CI reads that file. Prefer a single source of truth for the Bun version across local and CI.
 
-Docker does **not** hardcode a version: `scripts/common.sh` exports `BUN_VERSION` from `.tool-versions` for Compose; Fly/CI pass `--build-arg BUN_VERSION=…` into the Dockerfile `ARG`. Do not add a root `packageManager` field — Bun does not need it.
+Do not add a root `packageManager` field — Bun does not need it.
 
 ---
 
@@ -108,23 +101,11 @@ Instead of:
 
 ## Next.js Compatibility
 
+When the project uses Next.js:
+
 - Ensure all commands work with Bun
 - Use `bun run dev` for development
 - Do not introduce Node-specific assumptions unless required by Next.js
-
----
-
-## ShadCN CLI
-
-When using shadcn:
-
-Use:
-
-`bunx shadcn-ui@latest init`
-`bunx shadcn-ui@latest add <component>`
-
-Never use:
-`npx shadcn-ui`
 
 ---
 

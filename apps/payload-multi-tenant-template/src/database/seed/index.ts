@@ -6,7 +6,7 @@ import { seedUsers } from './users'
 /**
  * Runs database seeders when `config.database.seed.enabled` is true.
  *
- * Called from `onInit` in `config/payload.ts`. Add seeders to the `seeders` array.
+ * Called from `hooks.afterInit` in `config/payload.ts`. Add seeders to the `seeders` array.
  *
  * @param payload - Initialized Payload instance.
  */

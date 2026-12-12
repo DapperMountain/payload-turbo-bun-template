@@ -16,15 +16,15 @@ const es = {
       welcome: 'Bienvenido',
       welcomeBack: 'Bienvenido de nuevo',
       signedInPrefix: 'Sesión iniciada como ',
-      signedOutBlurb: 'Tu nueva base de Payload + Tailwind está lista.',
+      signedOutBlurb: 'Tu nueva base de Payload + Tamagui está lista.',
       openAdmin: 'Abrir administración',
       documentation: 'Documentación',
       chooseLanguage: 'Elegir idioma',
-      tagline: 'Construido con Payload CMS, Tailwind y shadcn/ui',
+      tagline: 'Construido con Payload CMS, Tamagui y Bun',
     },
     meta: {
       title: 'Payload Multi-Tenant Template',
-      description: 'Plantilla multiinquilino de Payload CMS con Tailwind y shadcn/ui',
+      description: 'Plantilla multiinquilino de Payload CMS con Tamagui y Bun',
     },
   },
 }

@@ -1,6 +1,6 @@
 # payload-turbo-bun-template
 
-Monorepo template for **[Payload CMS 3](https://payloadcms.com)** on **[Next.js](https://nextjs.org)** (App Router), using **[Bun](https://bun.sh)** and **[Turborepo](https://turborepo.com)**. It includes a shared **Tailwind v4 + shadcn/ui** design system, **PostgreSQL** (TimescaleDB image), and **Docker**-based local development.
+Monorepo template for **[Payload CMS 4](https://payloadcms.com)** (beta) on **[Next.js](https://nextjs.org)** (App Router), using **[Bun](https://bun.sh)** and **[Turborepo](https://turborepo.com)**. It includes a shared **Tamagui** design system, **PostgreSQL** (TimescaleDB image), and **Docker**-based local development.
 
 ---
 
@@ -10,9 +10,9 @@ Monorepo template for **[Payload CMS 3](https://payloadcms.com)** on **[Next.js]
 |--------|--------|
 | Runtime & package manager | **Bun** (pinned in [`.tool-versions`](.tool-versions)) |
 | Monorepo orchestration | **Turborepo** — `build` depends on upstream packages (`^build`) |
-| CMS | **Payload 3** with Postgres via `@payloadcms/db-postgres`; optional **MCP** (`@payloadcms/plugin-mcp`) |
-| App host | **Next.js App Router** via **`@payloadcms/next`** — Payload admin + API routes in `app/(payload)`, optional Tailwind/shadcn frontend in `app/(frontend)` |
-| UI (shared) | **`@dappermountain/ui`** — Tailwind v4 tokens and shadcn/ui components |
+| CMS | **Payload 4** (beta) with Postgres via `@payloadcms/db-postgres`; optional **MCP** (`@payloadcms/plugin-mcp`) |
+| App host | **Next.js App Router** via **`@payloadcms/next`** — Payload admin + API routes in `app/(payload)`, optional Tamagui frontend in `app/(frontend)` |
+| UI (shared) | **`@dappermountain/ui`** — universal Tamagui config, colors, and primitives |
 | Database (local) | **TimescaleDB** (`timescale/timescaledb`, PostgreSQL 17) via root `compose.yml` |
 | Containers | **Docker Compose** — app service + DB; helper script `./scripts/up.sh` |
 
@@ -22,9 +22,9 @@ Monorepo template for **[Payload CMS 3](https://payloadcms.com)** on **[Next.js]
 
 ```text
 apps/
-  payload-multi-tenant-template/    # Payload 3 app (@payloadcms/next; only app today)
+  payload-multi-tenant-template/    # Payload 4 app (@payloadcms/next; only app today)
 packages/
-  ui/                               # @dappermountain/ui — tokens + shadcn components
+  ui/                               # @dappermountain/ui — Tamagui config + primitives
   typescript-config/                # Shared tsconfig fragments (base, react, nextjs)
 .agents/                            # Agent rules + vendored Payload skill (see AGENTS.md)
 docs/
@@ -44,9 +44,9 @@ compose.yml                         # App + Postgres services
 | Piece | Role |
 |-------|------|
 | **`apps/payload-multi-tenant-template`** | Main template — Payload config under `config/`, app code under `src/`. Declares **`@dappermountain/ui`** and Payload packages directly in its `package.json`. |
-| **`packages/ui`** | Shared Tailwind tokens and shadcn/ui primitives used by the app frontend. |
+| **`packages/ui`** | Shared Tamagui config, RSC-safe colors, and primitives used by the app frontend. |
 | **`packages/typescript-config`** | Extended TS configs consumed by workspace packages. |
-| **Root `package.json`** | Turborepo scripts, shared dev tooling (ESLint, Prettier, TypeScript), and **Next/React** versions hoisted for **`@payloadcms/next`**. |
+| **Root `package.json`** | Turborepo scripts and repo-wide tooling (ESLint, Prettier, TypeScript, shared `@types/*`). Next/React live on the app that imports them. |
 | **`bun install` (root)** | Installs all workspaces and **commit-msg hooks** via [bun-git-hooks](https://www.npmjs.com/package/bun-git-hooks). |
 
 **Build orchestration:** [`turbo.json`](turbo.json) sets `build` → `dependsOn: ["^build"]`, so upstream workspace packages (e.g. `ui`) build before dependents. You normally **do not** `cd` into each package and build by hand.
@@ -99,16 +99,16 @@ The Compose project name is **`payload-turbo-bun-template`** (see `scripts/commo
    ./scripts/up.sh
    ```
 
-   This runs `docker compose -f compose.yml up -d` with BuildKit enabled.
+   This runs `docker compose -f compose.yml up -d` with BuildKit enabled, then probes `http://127.0.0.1:3001/`. The app `dev` script sets `NODE_PATH` to `.next/dev/node_modules` so Bun can resolve Turbopack hashed externals. On HTTP 500, `up.sh` restarts the app; if still unhealthy it wipes the `app_cache` volume. Manual reset: `./scripts/reset-app-cache.sh`.
 
 5. **Open the app** — Compose maps the app container port **3000** to host **`http://localhost:3001`**.
 
    - Admin: **`http://localhost:3001/admin`**
-   - Frontend route group (if used): **`http://localhost:3001/`**
+   - Frontend: **`http://localhost:3001/`**
 
 6. **Database** — Postgres listens on host **`localhost:5442`** (container `5432`).
 
-The app container bind-mounts the repo to `/app` and runs `bun install && bun dev` (Payload’s dev server via Next), so edits under `./apps/payload-multi-tenant-template/src` (and workspace packages) hot-reload without rebuilding the image for day-to-day work.
+The app container bind-mounts the repo to `/app` and runs `turbo run dev` for the Payload app (Turbopack; `^build` first), so edits under `./apps/payload-multi-tenant-template/src` (and workspace packages) hot-reload without rebuilding the image for day-to-day work. Do not switch the Compose command to webpack.
 
 ---
 
@@ -134,7 +134,7 @@ Use this when you run **Payload on the host** (`bun dev`) and only use Docker fo
    Or from root:
 
    ```bash
-   bunx turbo dev --filter=@dappermountain/payload-multi-tenant-template
+   bun run dev
    ```
 
    Default URL: **`http://localhost:3000/admin`** (Compose uses **3001** on the host).
@@ -183,20 +183,18 @@ The Payload app’s Next config uses **`output: 'standalone'`** so the runtime s
 2. **`turbo build`** — builds the pruned graph (same `^build` order as local)  
 3. **Standalone output** — the release stage copies `.next/standalone` + static assets into a minimal **Bun Alpine** image  
 
-Together, **`turbo prune` + Next standalone** keeps production images small — **currently under 300MB** for this template (exact size varies with dependencies and build args). Compose dev is separate: it bind-mounts the repo and runs **`bun dev`** for Payload, not this pruned release image.
+Together, **`turbo prune` + Next standalone** keeps production images small — **currently under 300MB** for this template (exact size varies with dependencies and build args). Compose dev is separate: it bind-mounts the repo and runs **`turbo run dev`** for Payload, not this pruned release image.
 
 ---
 
-## Tailwind & shadcn/ui
+## Tamagui design system
 
-- **Package:** `packages/ui`
-- **Styles:** `@dappermountain/ui/globals.css` + shared `tokens.css`
-- **Next integration:** `apps/payload-multi-tenant-template/src/app/(frontend)/layout.tsx` imports the shared CSS once
-- **App usage:** import primitives from `@dappermountain/ui/components/*` and icons from `@dappermountain/ui/icons`
+- **Package:** `packages/ui` (`@dappermountain/ui`)
+- **Exports:** `universal/config`, `universal/colors`, `universal/*` primitives (Button, Card, Text, Separator)
+- **Next integration:** `TamaguiRootProvider` in `src/components/tamagui/provider.tsx`; frontend layout mounts it and uses RSC-safe colors for first paint
+- **App usage:** import themed primitives from `@dappermountain/ui/universal/*`; layout primitives (`XStack` / `YStack`) may come from `tamagui`
 
-See **[`apps/payload-multi-tenant-template/docs/DESIGN_SYSTEM.md`](apps/payload-multi-tenant-template/docs/DESIGN_SYSTEM.md)** for import rules and ESLint restrictions.
-
----
+See [`apps/payload-multi-tenant-template/docs/DESIGN_SYSTEM.md`](apps/payload-multi-tenant-template/docs/DESIGN_SYSTEM.md).
 
 ## Useful commands
 

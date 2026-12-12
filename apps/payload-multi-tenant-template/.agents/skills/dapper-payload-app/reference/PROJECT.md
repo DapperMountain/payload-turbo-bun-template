@@ -45,7 +45,8 @@ apps/payload-multi-tenant-template/
 - **Types**: `typescript.outputFile` → `src/types.ts`
 - **GraphQL**: `schemaOutputFile` → `src/schema.graphql`
 - **i18n / localization**: wired from `@/lang` — see [I18N.md](I18N.md)
-- **Lifecycle**: `onInit` calls `seed(payload)` — see [DATABASE.md](DATABASE.md)
+- **Lifecycle**: `hooks.afterInit` calls `seed(payload)` — see [DATABASE.md](DATABASE.md)
+- **defaultDepth**: `1` (Payload 4 default; was 2 under Payload 3)
 - **CORS / CSRF / server URL**: `config.server.corsOrigins`, `config.server.serverURL` from `@config`
 
 ## App config (`@config`)
@@ -76,20 +77,22 @@ Import from `@/types` — **not** `@/payload-types`. Do not barrel-export genera
 | Package | Registered in `buildConfig` |
 |---------|----------------------------|
 | `@payloadcms/plugin-multi-tenant` | Yes |
-| `@payloadcms/plugin-mcp` | Yes — [`config/payload.ts`](../../../config/payload.ts) (`plugins`), [`docs/MCP.md`](../../../docs/MCP.md) |
-| `@payloadcms/plugin-seo` | No (dependency only) |
+| `@payloadcms/plugin-mcp` | Yes — Payload 4 defaults; [`docs/MCP.md`](../../../docs/MCP.md) |
 
-Website-template plugins (redirects, search, form-builder, nested-docs) are **not** in this app.
+Website-template plugins (redirects, search, form-builder, nested-docs, seo) are **not** in this app.
 
 ## Code validation
 
 | Task | Command |
 |------|---------|
-| Typecheck | `bunx tsc --noEmit` |
+| Typecheck | `bun --bun tsc --noEmit` |
+| Types drift | `bun run types:check` |
+| Schema drift | `bun run schema:check` |
 | Import map | `bun run generate:importmap` |
 | GraphQL schema | `bun run generate:schema` |
-| Tests | `bun test` from this app directory — [`docs/TESTING.md`](../../../docs/TESTING.md) (`bunfig.toml`, `.env.test` locally; CI injects env) |
+| Unit tests | `bun run test:unit` (`PAYLOAD_TEST_MODE=unit`) |
+| Integration tests | `bun test` — needs Postgres — [`docs/TESTING.md`](../../../docs/TESTING.md) |
 
 ## Next.js
 
-`next.config.ts` composes `withPayload` with `@dappermountain/ui` transpiled. Frontend lives under `src/app/(frontend)/` and imports UI from `@dappermountain/ui` only — see [`docs/DESIGN_SYSTEM.md`](../../../docs/DESIGN_SYSTEM.md).
+`next.config.ts` composes `withPayload`, transpiles `@dappermountain/ui` / `tamagui` / `react-native-web`, and aliases `react-native` → `react-native-web`. Frontend lives under `src/app/(frontend)/` — see [`docs/DESIGN_SYSTEM.md`](../../../docs/DESIGN_SYSTEM.md).

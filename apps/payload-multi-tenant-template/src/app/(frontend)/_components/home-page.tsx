@@ -1,8 +1,9 @@
 'use client'
 
 import Image from 'next/image'
+import { Anchor, XStack, YStack } from 'tamagui'
 
-import { Button } from '@dappermountain/ui/components/button'
+import { ButtonFrame, ButtonText } from '@dappermountain/ui/universal/button'
 import {
   Card,
   CardContent,
@@ -10,9 +11,9 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-} from '@dappermountain/ui/components/card'
-import { Separator } from '@dappermountain/ui/components/separator'
-import { ArrowUpRight, BookOpen, Building2 } from '@dappermountain/ui/icons'
+} from '@dappermountain/ui/universal/card'
+import { Separator } from '@dappermountain/ui/universal/separator'
+import { Text } from '@dappermountain/ui/universal/text'
 
 import { useAppTranslation } from '@/utils/i18n.client'
 
@@ -26,70 +27,83 @@ export function HomePage(props: HomePageProps) {
   const { t } = useAppTranslation()
 
   return (
-    <main className="relative flex min-h-screen flex-1 flex-col items-center justify-center overflow-hidden p-6">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,oklch(0.97_0_0),oklch(1_0_0)_50%)] dark:bg-[radial-gradient(ellipse_at_top,oklch(0.22_0_0),oklch(0.145_0_0)_55%)]"
-      />
-      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,oklch(0.922_0_0/0.35)_1px,transparent_1px),linear-gradient(to_bottom,oklch(0.922_0_0/0.35)_1px,transparent_1px)] bg-size-[3rem_3rem] mask-[radial-gradient(ellipse_at_center,black,transparent_75%)] dark:bg-[linear-gradient(to_right,oklch(1_0_0/0.06)_1px,transparent_1px),linear-gradient(to_bottom,oklch(1_0_0/0.06)_1px,transparent_1px)]" />
-
-      <div className="relative z-10 w-full max-w-md">
-        <Card className="border-border/60 bg-card/95 shadow-xl backdrop-blur-sm">
-          <CardHeader className="items-center space-y-4 pb-2 text-center">
-            <div className="flex size-16 items-center justify-center rounded-2xl border bg-muted/50 p-3 shadow-sm">
+    <YStack
+      alignItems="center"
+      backgroundColor="$background"
+      flex={1}
+      justifyContent="center"
+      minHeight="100%"
+      padding="$6"
+    >
+      <YStack maxWidth={420} width="100%">
+        <Card>
+          <CardHeader alignItems="center">
+            <YStack
+              alignItems="center"
+              backgroundColor="$muted"
+              borderColor="$border"
+              borderRadius={16}
+              borderWidth={1}
+              height={64}
+              justifyContent="center"
+              marginBottom="$3"
+              padding="$3"
+              width={64}
+            >
               <Image
                 alt={t('custom:frontend:logoAlt')}
-                className="dark:invert"
                 height={40}
                 src="https://raw.githubusercontent.com/payloadcms/payload/main/packages/ui/src/assets/payload-favicon.svg"
                 width={40}
               />
-            </div>
-            <div className="space-y-1.5">
-              <p className="text-xs font-medium tracking-widest text-muted-foreground uppercase">
-                {t('custom:frontend:appName')}
-              </p>
-              <CardTitle className="text-2xl font-semibold tracking-tight">
-                {userEmail ? t('custom:frontend:welcomeBack') : t('custom:frontend:welcome')}
-              </CardTitle>
-              {userEmail ? (
-                <CardDescription className="text-base">
-                  {t('custom:frontend:signedInPrefix')}
-                  <span className="font-medium text-foreground">{userEmail}</span>
-                </CardDescription>
-              ) : (
-                <CardDescription className="text-base leading-relaxed">
-                  {t('custom:frontend:signedOutBlurb')}
-                </CardDescription>
-              )}
-            </div>
+            </YStack>
+            <Text letterSpacing={2} textTransform="uppercase" variant="muted">
+              {t('custom:frontend:appName')}
+            </Text>
+            <CardTitle textAlign="center">
+              {userEmail ? t('custom:frontend:welcomeBack') : t('custom:frontend:welcome')}
+            </CardTitle>
+            {userEmail ? (
+              <CardDescription textAlign="center">
+                {t('custom:frontend:signedInPrefix')}
+                <Text color="$foreground" fontWeight="500">
+                  {userEmail}
+                </Text>
+              </CardDescription>
+            ) : (
+              <CardDescription textAlign="center">{t('custom:frontend:signedOutBlurb')}</CardDescription>
+            )}
           </CardHeader>
 
-          <CardContent className="px-6">
+          <CardContent>
             <Separator />
           </CardContent>
 
-          <CardFooter className="flex flex-col gap-3 sm:flex-row sm:justify-center">
-            <Button asChild className="w-full sm:w-auto" size="lg">
-              <a href={adminHref} rel="noopener noreferrer" target="_blank">
-                <Building2 className="size-4" />
-                {t('custom:frontend:openAdmin')}
-                <ArrowUpRight className="size-3.5 opacity-70" />
-              </a>
-            </Button>
-            <Button asChild className="w-full sm:w-auto" size="lg" variant="outline">
-              <a href="https://payloadcms.com/docs" rel="noopener noreferrer" target="_blank">
-                <BookOpen className="size-4" />
-                {t('custom:frontend:documentation')}
-              </a>
-            </Button>
+          <CardFooter>
+            <XStack flexWrap="wrap" gap="$3" justifyContent="center" width="100%">
+              <Anchor href={adminHref} rel="noopener noreferrer" target="_blank" textDecorationLine="none">
+                <ButtonFrame size="lg" variant="default">
+                  <ButtonText variant="default">{t('custom:frontend:openAdmin')}</ButtonText>
+                </ButtonFrame>
+              </Anchor>
+              <Anchor
+                href="https://payloadcms.com/docs"
+                rel="noopener noreferrer"
+                target="_blank"
+                textDecorationLine="none"
+              >
+                <ButtonFrame size="lg" variant="outline">
+                  <ButtonText variant="outline">{t('custom:frontend:documentation')}</ButtonText>
+                </ButtonFrame>
+              </Anchor>
+            </XStack>
           </CardFooter>
         </Card>
 
-        <p className="mt-6 text-center text-xs text-muted-foreground">
+        <Text marginTop="$4" textAlign="center" variant="muted">
           {t('custom:frontend:tagline')}
-        </p>
-      </div>
-    </main>
+        </Text>
+      </YStack>
+    </YStack>
   )
 }

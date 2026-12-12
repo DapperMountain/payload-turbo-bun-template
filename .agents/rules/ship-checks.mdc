@@ -1,0 +1,19 @@
+---
+description: App build and unit tests must pass before any commit or pull request
+alwaysApply: true
+---
+
+# Ship checks
+
+Do not commit, and do not open a pull request, until every check below has passed in that session.
+
+Run from the repo root:
+
+| Surface | Build | Unit tests |
+|---------|-------|------------|
+| Web (`apps/payload-multi-tenant-template`) | `bunx turbo build --filter=@dappermountain/payload-multi-tenant-template...` | `bun run --filter @dappermountain/payload-multi-tenant-template test:unit` |
+| Shared UI (`packages/ui`) | `bun run --filter @dappermountain/ui lint` | (covered by `lint` = `tsc --noEmit`) |
+
+If the app has no `test:unit` script yet, add one that runs fast unit tests without Postgres. Full `bun test` in the app is the integration suite and needs Postgres — it is **not** this gate.
+
+If a check fails, fix it before committing. In the pull request test plan, say that these checks passed.

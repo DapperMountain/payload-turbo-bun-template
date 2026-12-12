@@ -5,6 +5,7 @@
   "compilerOptions": {
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true,
+    "types": ["bun", "node"],
     "paths": {
       "@/*": ["./src/*"],
       "@config": ["./config/index.ts"],
@@ -14,5 +15,5 @@
     }
   },
   "include": ["**/*.mjs", "**/*.mts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
-  "exclude": ["node_modules"]
+  "exclude": ["node_modules", "**/*.spec.ts", "**/*.integration.spec.ts"]
 }

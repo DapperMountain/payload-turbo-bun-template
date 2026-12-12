@@ -38,15 +38,15 @@ Make changes file by file and give the user a chance to spot mistakes.
 
 ## Documentation sync (required before task complete)
 
-When your changes match any trigger in [`.agents/MAINTAINING_AGENT_CONTEXT.md`](../MAINTAINING_AGENT_CONTEXT.md) (paths, env vars, scripts, config library swaps, layout, Docker/test workflow, documented dependencies, etc.):
+When your changes affect paths, env vars, scripts, config library swaps, layout, Docker/test workflow, documented dependencies, or other agent/developer-facing docs:
 
-1. Search hand-maintained docs for stale names/paths (`AGENTS.md`, `.agents/`, app `docs/`, skills overlay — not vendored `skills/payload/`).
-2. Update every affected file in the same session; use the app checklist in `apps/<app>/docs/MAINTAINING_DOCS.md` when editing an app.
-3. Keep env example files aligned with docs and parsers (e.g. `.env.test.example` ↔ `TESTING.md`).
+1. Search hand-maintained docs for stale names/paths (`AGENTS.md`, `.agents/`, and any app/package docs the consumer maintains — not vendored skill trees).
+2. Update every affected file in the same session; follow the consumer’s doc checklist when one exists (often pointed from `AGENTS.md` or `.agents/README.md`).
+3. Keep env example files aligned with docs and parsers when both exist.
 4. Do not treat the task as done while overlay or conventions docs still describe the old state.
 
 The user does not need to ask for doc updates when the change is documentation-critical.
 
 ## Git commits
 
-When the user asks you to commit, follow [`.agents/rules/commits.mdc`](commits.mdc) and [`docs/COMMITS.md`](../../docs/COMMITS.md) (Devmoji + Conventional Commits: `type(scope): <emoji> <subject>`).
+When the user asks you to commit, follow `commits.mdc` (and the consumer’s commit docs when present) — Devmoji + Conventional Commits: `type(scope): <emoji> <subject>`.

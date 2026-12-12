@@ -12,24 +12,24 @@ type(scope): <emoji> <subject>
 ```
 
 - **Types:** `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`
-- **Scope:** optional, lowercase area (`deps`, `access`, `i18n`, `design-system`, `docker`, `agents`, `app`, …)
+- **Scope:** optional, lowercase area (`deps`, `docs`, `ci`, `agents`, `app`, …)
 - **Emoji:** Unicode gitmoji/Devmoji symbol immediately after `: ` (e.g. `✨` `🐛` `♻️` `📄` `✅` `🔧` `⬆️` `💄` `🌐` `🐳`)
 - **Subject:** imperative, concise; explain *why* in the body when the change is non-obvious
 
-Full reference and examples: [`docs/COMMITS.md`](../../docs/COMMITS.md).
+If the consumer repo has `docs/COMMITS.md` (or similar), follow that for the full emoji and scope catalog.
 
 ## Examples
 
 ```text
-feat(i18n): 🌐 wire Payload custom translations for runtime and config
-refactor(access): ♻️ modularize access control and collection policies
-chore(deps): ⬆️ bump Payload, Next, Bun, and lockfile
-docs(app): 📄 add conventions, testing guide, and agent overlay
+feat(api): ✨ add rate-limit middleware for public routes
+refactor(ci): ♻️ split lint and typecheck into separate jobs
+chore(deps): ⬆️ bump TypeScript and lockfile
+docs(agents): 📄 document agents:sync and Cursor symlinks
 ```
 
 ## Multi-commit work
 
-Split by logical area (deps, agents, config, access, tests, design-system, frontend, i18n, docs, docker) — one Devmoji subject per commit unless the user wants a single commit.
+Split by logical area (deps, agents, config, tests, frontend, docs, ci) — one Devmoji subject per commit unless the user wants a single commit.
 
 ## Do not
 

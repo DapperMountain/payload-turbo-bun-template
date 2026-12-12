@@ -127,7 +127,7 @@ Prefer a **narrow** barrel (`@/access/collections`) over the widest one (`@/acce
 
 ## Frontend / design system
 
-Public pages under `src/app/(frontend)/` use **`@dappermountain/ui`** only — not `tamagui` (enforced by ESLint).
+Public pages under `src/app/(frontend)/` prefer themed primitives from **`@dappermountain/ui`**. Layout stacks may import from `tamagui`; see [`DESIGN_SYSTEM.md`](DESIGN_SYSTEM.md).
 
 Route segment layout:
 

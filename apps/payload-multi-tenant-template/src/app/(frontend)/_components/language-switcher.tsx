@@ -3,8 +3,9 @@
 import { useRouter } from 'next/navigation'
 import type { LanguageOptions } from 'payload'
 import { useTransition } from 'react'
+import { XStack } from 'tamagui'
 
-import { Languages } from '@dappermountain/ui/icons'
+import { Text } from '@dappermountain/ui/universal/text'
 
 import { useAppTranslation } from '@/utils/i18n.client'
 
@@ -28,13 +29,31 @@ export function LanguageSwitcher(props: LanguageSwitcherProps) {
   }
 
   return (
-    <div className="pointer-events-none absolute top-0 right-0 z-20 flex w-full justify-end p-4 sm:p-6">
-      <label className="pointer-events-auto inline-flex h-9 items-center gap-2 rounded-lg border border-border/60 bg-background/80 px-3 text-sm shadow-sm backdrop-blur-sm transition-colors hover:bg-accent/50">
-        <Languages aria-hidden className="size-4 text-muted-foreground" />
-        <span className="sr-only">{t('custom:frontend:chooseLanguage')}</span>
+    <XStack
+      justifyContent="flex-end"
+      padding="$4"
+      pointerEvents="box-none"
+      position="absolute"
+      right={0}
+      top={0}
+      width="100%"
+      zIndex={20}
+    >
+      <XStack
+        alignItems="center"
+        backgroundColor="$background"
+        borderColor="$border"
+        borderRadius={8}
+        borderWidth={1}
+        gap="$2"
+        opacity={0.9}
+        paddingHorizontal="$3"
+        paddingVertical="$2"
+        pointerEvents="auto"
+      >
+        <Text variant="muted">{t('custom:frontend:chooseLanguage')}</Text>
         <select
           aria-label={t('custom:frontend:chooseLanguage')}
-          className="cursor-pointer bg-transparent text-sm font-medium outline-none disabled:cursor-wait"
           disabled={pending}
           onChange={(event) => {
             const next = event.target.value
@@ -44,6 +63,7 @@ export function LanguageSwitcher(props: LanguageSwitcherProps) {
               router.refresh()
             })
           }}
+          style={{ background: 'transparent', border: 'none', fontSize: 14 }}
           value={language}
         >
           {languageOptions.map((option) => (
@@ -52,7 +72,7 @@ export function LanguageSwitcher(props: LanguageSwitcherProps) {
             </option>
           ))}
         </select>
-      </label>
-    </div>
+      </XStack>
+    </XStack>
   )
 }
